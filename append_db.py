@@ -27,7 +27,7 @@ DEFAULT_BATCH_SIZE = 100
 DEFAULT_FLUSH_INTERVAL = 5.0
 DEFAULT_CLEANUP_INTERVAL = 3600.0
 DEFAULT_RETENTION_DAYS = 7
-RECENT_TICKS_SIZE = 10  # 显示最近的 N 条数据
+RECENT_TICKS_SIZE = 15  # 显示最近的 N 条数据
 
 
 app = typer.Typer(help="Weex 实时数据采集系统")
@@ -204,17 +204,14 @@ class LiveDisplay:
         avg_rate = self.get_avg_rate()
 
         info_text = Text()
-        info_text.append("🚀 Weex 实时数据采集系统\n\n", style="bold cyan")
-        info_text.append(f"📡 WebSocket: ", style="dim")
-        info_text.append(f"{WEEX_WS_URL}\n", style="yellow")
-        info_text.append(f"📊 监控交易对: ", style="dim")
-        info_text.append(f"{', '.join(self.symbols)}\n", style="green")
-        info_text.append(f"💾 数据库: ", style="dim")
-        info_text.append(f"{self.db.db_path}\n", style="yellow")
-        info_text.append(f"⏱️  运行时长: ", style="dim")
-        info_text.append(f"{uptime}\n", style="cyan")
-        info_text.append(f"📈 平均速率: ", style="dim")
-        info_text.append(f"{avg_rate:.1f} ticks/秒", style="green")
+        info_text.append("🚀 Weex 实时数据采集系统  ", style="bold cyan")
+        info_text.append(f"⏱️ {uptime}  ", style="cyan")
+        info_text.append(f"📈 {avg_rate:.1f} ticks/秒\n", style="green")
+        info_text.append(f"📡 {WEEX_WS_URL}\n", style="yellow")
+        info_text.append(f"📊 监控: ", style="dim")
+        info_text.append(f"{', '.join(self.symbols)}  ", style="green")
+        info_text.append(f"💾 DB: ", style="dim")
+        info_text.append(f"{self.db.db_path}", style="yellow")
 
         return Panel(info_text, title="[bold]系统信息[/bold]", border_style="blue")
 
@@ -247,34 +244,32 @@ class LiveDisplay:
         stats_text = Text()
         stats_text.append("📈 实时统计\n\n", style="bold yellow")
 
-        # 运行统计
+        # 运行统计 - 更紧凑的格式
         stats_text.append(f"本次接收: ", style="dim")
-        stats_text.append(f"{self.tick_count:,}\n", style="cyan bold")
-
+        stats_text.append(f"{self.tick_count:,}  ", style="cyan bold")
         stats_text.append(f"待写入: ", style="dim")
-        stats_text.append(f"{self.db.pending_count}\n", style="yellow")
-
-        stats_text.append(f"已写入DB: ", style="dim")
+        stats_text.append(f"{self.db.pending_count}  ", style="yellow")
+        stats_text.append(f"已写入: ", style="dim")
         stats_text.append(f"{self.db.total_written:,}\n", style="green bold")
 
         stats_text.append(f"已清理: ", style="dim")
-        stats_text.append(f"{self.db.total_cleaned:,}\n", style="red")
-
+        stats_text.append(f"{self.db.total_cleaned:,}  ", style="red")
         stats_text.append(f"DB总记录: ", style="dim")
         stats_text.append(f"{stats['total_count']:,}\n\n", style="magenta bold")
 
-        # 各交易对统计
+        # 各交易对统计 - 紧凑格式
         if stats['by_symbol']:
             stats_text.append("按交易对统计:\n", style="bold cyan")
             for symbol, count, min_p, max_p, avg_p, first_ts, last_ts in stats['by_symbol']:
                 age_hours = (time.time() - first_ts) / 3600
-                stats_text.append(f"  {symbol}: ", style="yellow")
-                stats_text.append(f"{count:,} 条\n", style="green")
-                stats_text.append(f"    价格: ", style="dim")
-                stats_text.append(f"{avg_p:.2f} ", style="cyan")
-                stats_text.append(f"[{min_p:.2f}, {max_p:.2f}]\n", style="dim")
-                stats_text.append(f"    跨度: ", style="dim")
-                stats_text.append(f"{age_hours:.1f} 小时\n", style="dim")
+                stats_text.append(f"  {symbol}: ", style="yellow bold")
+                stats_text.append(f"{count:,} 条  ", style="green")
+                stats_text.append(f"均价: ", style="dim")
+                stats_text.append(f"{avg_p:.2f}  ", style="cyan")
+                stats_text.append(f"范围: ", style="dim")
+                stats_text.append(f"[{min_p:.2f}-{max_p:.2f}]  ", style="dim")
+                stats_text.append(f"跨度: ", style="dim")
+                stats_text.append(f"{age_hours:.1f}h\n", style="dim")
 
         return Panel(stats_text, title="[bold]统计信息[/bold]", border_style="green")
 
@@ -282,9 +277,9 @@ class LiveDisplay:
         """生成完整布局."""
         layout = Layout()
         layout.split_column(
-            Layout(name="header", size=10),
+            Layout(name="header", size=6),
             Layout(name="body"),
-            Layout(name="footer", size=15)
+            Layout(name="footer", size=10)
         )
 
         layout["header"].update(self.generate_header())
