@@ -52,6 +52,9 @@ htmlcov/
 # Outputs
 outputs/
 
+# Data
+data/
+
 # OS
 Thumbs.db
 .DS_Store
