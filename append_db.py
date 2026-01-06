@@ -52,10 +52,12 @@ class TickDatabase:
         self._last_cleanup = time.monotonic()
         self.total_written = 0
         self.total_cleaned = 0
+        self.total_duplicates = 0  # 统计重复数据
         self.pending_count = 0
 
     def _init_schema(self):
         """初始化数据库表结构."""
+        # 创建表
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS ticks (
@@ -63,10 +65,12 @@ class TickDatabase:
                 symbol TEXT NOT NULL,
                 price REAL NOT NULL,
                 timestamp REAL NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(symbol, timestamp)
             )
             """
         )
+        # 创建索引
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_ticks_symbol_ts ON ticks(symbol, timestamp);"
         )
@@ -101,17 +105,34 @@ class TickDatabase:
             return None
 
         count = len(self._pending)
-        self._conn.executemany(
-            "INSERT INTO ticks (symbol, price, timestamp) VALUES (?, ?, ?)",
+
+        # 使用 INSERT OR IGNORE 来忽略重复数据
+        # 这样新旧脚本同时运行时不会产生重复记录
+        cursor = self._conn.executemany(
+            """
+            INSERT OR IGNORE INTO ticks (symbol, price, timestamp)
+            VALUES (?, ?, ?)
+            """,
             self._pending
         )
+
+        # 计算实际插入的行数
+        rows_inserted = cursor.rowcount
+        duplicates_skipped = count - rows_inserted
+
         self._conn.commit()
-        self.total_written += count
+        self.total_written += rows_inserted
+        self.total_duplicates += duplicates_skipped
         self._pending.clear()
         self.pending_count = 0
         self._last_flush = time.monotonic()
 
-        return {'count': count, 'total': self.total_written}
+        return {
+            'count': rows_inserted,
+            'total': self.total_written,
+            'duplicates': duplicates_skipped,
+            'total_duplicates': self.total_duplicates
+        }
 
     def cleanup_old_data(self) -> dict | None:
         """删除超过保留期限的旧数据."""
@@ -254,8 +275,10 @@ class LiveDisplay:
 
         stats_text.append(f"已清理: ", style="dim")
         stats_text.append(f"{self.db.total_cleaned:,}  ", style="red")
+        stats_text.append(f"跳过重复: ", style="dim")
+        stats_text.append(f"{self.db.total_duplicates:,}  ", style="magenta")
         stats_text.append(f"DB总记录: ", style="dim")
-        stats_text.append(f"{stats['total_count']:,}\n\n", style="magenta bold")
+        stats_text.append(f"{stats['total_count']:,}\n\n", style="cyan bold")
 
         # 各交易对统计 - 紧凑格式
         if stats['by_symbol']:
