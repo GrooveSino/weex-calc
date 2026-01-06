@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WEEX vs BINANCE Diff Viewer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8f6f2;
+      --panel: #ffffff;
+      --ink: #1e1b17;
+      --muted: #6b5f54;
+      --accent: #d95f0e;
+      --accent-2: #2b7a78;
+      --border: #e8e1d6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, #fff4e1, var(--bg));
+    }
+    header {
+      padding: 24px 24px 8px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.5px;
+    }
+    header small {
+      color: var(--muted);
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: minmax(280px, 360px) 1fr;
+      gap: 16px;
+      padding: 16px 24px 24px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 10px 24px rgba(60, 50, 40, 0.08);
+    }
+    .metrics-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .metrics-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fffdf9;
+    }
+    .metric-btc {
+      border-color: rgba(217, 95, 14, 0.35);
+      background: rgba(217, 95, 14, 0.08);
+    }
+    .metric-eth {
+      border-color: rgba(43, 122, 120, 0.35);
+      background: rgba(43, 122, 120, 0.08);
+    }
+    .metric-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+    .metric-value {
+      margin-top: 6px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .control-group {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    select, input[type="datetime-local"], input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font: inherit;
+      background: #fffdf9;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .end-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .end-row input[type="datetime-local"] {
+      flex: 1;
+    }
+    .now-toggle {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fffdf9;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .toggles {
+      display: grid;
+      gap: 10px;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range-row input[type="range"] {
+      flex: 1;
+    }
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 14px rgba(217, 95, 14, 0.2);
+    }
+    .chart-panel {
+      padding: 0;
+      overflow: hidden;
+    }
+    #chart {
+      width: 100%;
+      height: 620px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 900px) {
+      .wrap {
+        grid-template-columns: 1fr;
+      }
+      #chart {
+        height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>WEEX ↔ BINANCE Diff Viewer</h1>
+      <small>Live view backed by SQLite</small>
+    </div>
+    <div class="status" id="status">Idle</div>
+  </header>
+
+  <main class="wrap">
+    <section class="panel">
+      <div class="control-group">
+        <label>Latest Snapshot</label>
+        <div class="metrics-grid metrics-two-col">
+          <div class="metric metric-btc">
+            <div class="metric-label">BTC Weex</div>
+            <div class="metric-value" id="metricBtcWeex">--</div>
+          </div>
+          <div class="metric metric-eth">
+            <div class="metric-label">ETH Weex</div>
+            <div class="metric-value" id="metricEthWeex">--</div>
+          </div>
+          <div class="metric metric-btc">
+            <div class="metric-label">BTC Binance</div>
+            <div class="metric-value" id="metricBtcBinance">--</div>
+          </div>
+          <div class="metric metric-eth">
+            <div class="metric-label">ETH Binance</div>
+            <div class="metric-value" id="metricEthBinance">--</div>
+          </div>
+          <div class="metric metric-btc">
+            <div class="metric-label">BTC Diff %</div>
+            <div class="metric-value" id="metricBtcDiff">--</div>
+          </div>
+          <div class="metric metric-eth">
+            <div class="metric-label">ETH Diff %</div>
+            <div class="metric-value" id="metricEthDiff">--</div>
+          </div>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Symbol</label>
+        <select id="symbol"></select>
+      </div>
+      <div class="control-group">
+        <label>Source</label>
+        <div class="status">Showing both: all + compare</div>
+      </div>
+      <div class="control-group row">
+        <div>
+          <label>Start</label>
+          <input id="start" type="datetime-local" />
+        </div>
+        <div>
+          <label>End</label>
+          <div class="end-row">
+            <input id="end" type="datetime-local" />
+            <label class="toggle now-toggle">
+              <input id="endNow" type="checkbox" checked />
+              NOW
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Window (minutes)</label>
+        <input id="windowMinutes" type="range" min="1" max="60" value="60" />
+        <div class="status" id="windowValue">60 min</div>
+      </div>
+      <div class="control-group toggles">
+        <label>Refresh</label>
+        <div class="range-row">
+          <input id="refreshRate" type="range" min="0" max="5" step="1" value="3" />
+          <div class="status" id="refreshValue">3s</div>
+        </div>
+        <label class="toggle"><input id="followLatest" type="checkbox" checked /> Follow latest window</label>
+      </div>
+      <button id="loadBtn">Load Range</button>
+      <div class="status" id="rangeInfo"></div>
+    </section>
+
+    <section class="panel chart-panel">
+      <div id="chart"></div>
+    </section>
+  </main>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const rangeInfoEl = document.getElementById('rangeInfo');
+    const symbolEl = document.getElementById('symbol');
+    const startEl = document.getElementById('start');
+    const endEl = document.getElementById('end');
+    const endNowEl = document.getElementById('endNow');
+    const windowMinutesEl = document.getElementById('windowMinutes');
+    const windowValueEl = document.getElementById('windowValue');
+    const metricBtcWeexEl = document.getElementById('metricBtcWeex');
+    const metricBtcBinanceEl = document.getElementById('metricBtcBinance');
+    const metricBtcDiffEl = document.getElementById('metricBtcDiff');
+    const metricEthWeexEl = document.getElementById('metricEthWeex');
+    const metricEthBinanceEl = document.getElementById('metricEthBinance');
+    const metricEthDiffEl = document.getElementById('metricEthDiff');
+    const refreshRateEl = document.getElementById('refreshRate');
+    const refreshValueEl = document.getElementById('refreshValue');
+    const followLatestEl = document.getElementById('followLatest');
+    const loadBtn = document.getElementById('loadBtn');
+
+    let autoTimer = null;
+    let latestTimer = null;
+    let isDirtyRange = false;
+    let latestStamp = { btc: null, eth: null };
+    let availableSymbols = [];
+
+    function pad(num) {
+      return String(num).padStart(2, '0');
+    }
+
+    function toInputValue(ts) {
+      const d = new Date(ts * 1000);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function fromInputValue(value) {
+      if (!value) return null;
+      const d = new Date(value);
+      return Math.floor(d.getTime() / 1000);
+    }
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function updateRangeInfo(meta) {
+      if (!meta.min_ts || !meta.max_ts) {
+        rangeInfoEl.textContent = 'No data yet.';
+        return;
+      }
+      const min = new Date(meta.min_ts * 1000).toLocaleString();
+      const max = new Date(meta.max_ts * 1000).toLocaleString();
+      rangeInfoEl.textContent = `Data range: ${min} → ${max}`;
+    }
+
+    async function fetchMeta() {
+      const res = await fetch('/api/meta');
+      if (!res.ok) throw new Error('meta fetch failed');
+      return res.json();
+    }
+
+    async function fetchLatest(symbol) {
+      const res = await fetch(`/api/latest?symbol=${encodeURIComponent(symbol)}`);
+      if (!res.ok) throw new Error('latest fetch failed');
+      return res.json();
+    }
+
+    function populateSelect(selectEl, values) {
+      selectEl.innerHTML = '';
+      values.forEach((v) => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    async function initialize() {
+      try {
+        setStatus('Loading metadata...');
+        windowValueEl.textContent = `${windowMinutesEl.value} min`;
+        refreshValueEl.textContent = `${refreshRateEl.value}s`;
+        const meta = await fetchMeta();
+        availableSymbols = meta.symbols.length ? meta.symbols : ['BTCUSDT'];
+        populateSelect(symbolEl, availableSymbols);
+        updateRangeInfo(meta);
+        if (meta.max_ts) {
+          const endTs = meta.max_ts;
+          const windowSeconds = Number(windowMinutesEl.value) * 60;
+          const startTs = Math.max(meta.min_ts || endTs - windowSeconds, endTs - windowSeconds);
+          startEl.value = toInputValue(startTs);
+          endEl.value = toInputValue(endTs);
+          endNowEl.checked = true;
+          endEl.disabled = true;
+        }
+        await loadData();
+        setStatus('Ready');
+      } catch (err) {
+        setStatus(`Error: ${err.message}`);
+      }
+    }
+
+    function formatValue(value, digits = 8) {
+      if (value === null || value === undefined || Number.isNaN(value)) return '--';
+      return Number(value).toFixed(digits);
+    }
+
+    async function updateLatestSnapshot() {
+      const [btcSymbol, ethSymbol] = (() => {
+        const btc = availableSymbols.find((s) => s.includes('BTC')) || availableSymbols[0];
+        const eth = availableSymbols.find((s) => s.includes('ETH')) || availableSymbols[1] || availableSymbols[0];
+        return [btc, eth];
+      })();
+      const [btcRes, ethRes] = await Promise.all([
+        fetch(`/api/latest?symbol=${encodeURIComponent(btcSymbol)}`),
+        fetch(`/api/latest?symbol=${encodeURIComponent(ethSymbol)}`)
+      ]);
+      const btcPayload = await btcRes.json();
+      const ethPayload = await ethRes.json();
+      if (btcPayload.latest) {
+        if (latestStamp.btc === btcPayload.latest.ts) {
+          return;
+        }
+        latestStamp.btc = btcPayload.latest.ts;
+        metricBtcWeexEl.textContent = formatValue(btcPayload.latest.weex_price, 5);
+        metricBtcBinanceEl.textContent = formatValue(btcPayload.latest.binance_mid, 5);
+        metricBtcDiffEl.textContent = `${formatValue(btcPayload.latest.diff_pct, 5)}%`;
+      }
+      if (ethPayload.latest) {
+        if (latestStamp.eth === ethPayload.latest.ts) {
+          return;
+        }
+        latestStamp.eth = ethPayload.latest.ts;
+        metricEthWeexEl.textContent = formatValue(ethPayload.latest.weex_price, 5);
+        metricEthBinanceEl.textContent = formatValue(ethPayload.latest.binance_mid, 5);
+        metricEthDiffEl.textContent = `${formatValue(ethPayload.latest.diff_pct, 5)}%`;
+      }
+    }
+
+    async function loadData() {
+      const symbol = symbolEl.value;
+      let startTs = fromInputValue(startEl.value);
+      let endTs = fromInputValue(endEl.value);
+
+      if (!isDirtyRange && followLatestEl.checked) {
+        const windowSeconds = Number(windowMinutesEl.value) * 60;
+        endTs = Math.floor(Date.now() / 1000);
+        startTs = endTs - windowSeconds;
+        startEl.value = toInputValue(startTs);
+        endEl.value = toInputValue(endTs);
+      } else if (!isDirtyRange && endNowEl.checked) {
+        endTs = Math.floor(Date.now() / 1000);
+        endEl.value = toInputValue(endTs);
+      }
+
+      setStatus('Loading data...');
+      const paramsBase = {
+        symbol,
+        start: String(startTs),
+        end: String(endTs),
+        limit: '10000'
+      };
+      const allParams = new URLSearchParams({ ...paramsBase, source: 'all' });
+      const compareParams = new URLSearchParams({ ...paramsBase, source: 'compare' });
+
+      const [allRes, compareRes] = await Promise.all([
+        fetch(`/api/records?${allParams.toString()}`),
+        fetch(`/api/records?${compareParams.toString()}`)
+      ]);
+      const allPayload = await allRes.json();
+      const comparePayload = await compareRes.json();
+      const allRows = allPayload.data || [];
+      const compareRows = comparePayload.data || [];
+
+      const allMap = new Map();
+      allRows.forEach((r) => {
+        allMap.set(Math.round(r[0]), r);
+      });
+      const compareMap = new Map();
+      compareRows.forEach((r) => {
+        compareMap.set(Math.round(r[0]), r);
+      });
+
+      const timeline = Array.from(new Set([...allMap.keys(), ...compareMap.keys()])).sort((a, b) => a - b);
+      const allXs = timeline.map((t) => new Date(t * 1000));
+      const allYs = timeline.map((t) => (allMap.has(t) ? allMap.get(t)[4] : null));
+      const allCustom = timeline.map((t) => (allMap.has(t) ? [allMap.get(t)[1], allMap.get(t)[2], allMap.get(t)[3], allMap.get(t)[5]] : null));
+
+      const compareXs = allXs;
+      const compareYs = timeline.map((t) => (compareMap.has(t) ? compareMap.get(t)[4] : null));
+      const compareCustom = timeline.map((t) => (compareMap.has(t) ? [compareMap.get(t)[1], compareMap.get(t)[2], compareMap.get(t)[3], compareMap.get(t)[5]] : null));
+
+      const allTrace = {
+        x: allXs,
+        y: allYs,
+        mode: 'lines',
+        line: { color: '#2b7a78', width: 2 },
+        name: `${symbol} all`,
+        customdata: allCustom,
+        hovertemplate:
+          'time=%{x}<br>' +
+          'diff_pct=%{y:.6f}%<br>' +
+          'weex=%{customdata[0]:.8f}<br>' +
+          'binance_mid=%{customdata[1]:.8f}<br>' +
+          'diff_abs=%{customdata[2]:.8f}<br>' +
+          'window_s=%{customdata[3]:.3f}<extra></extra>'
+      };
+
+      const compareTrace = {
+        x: compareXs,
+        y: compareYs,
+        mode: 'lines',
+        line: { color: '#d95f0e', width: 2 },
+        name: `${symbol} compare`,
+        customdata: compareCustom,
+        hovertemplate:
+          'time=%{x}<br>' +
+          'diff_pct=%{y:.6f}%<br>' +
+          'weex=%{customdata[0]:.8f}<br>' +
+          'binance_mid=%{customdata[1]:.8f}<br>' +
+          'diff_abs=%{customdata[2]:.8f}<br>' +
+          'window_s=%{customdata[3]:.3f}<extra></extra>'
+      };
+
+      const diffXs = timeline.map((t) => new Date(t * 1000));
+      const diffYs = timeline.map((t) => {
+        if (allMap.has(t) && compareMap.has(t)) {
+          return compareMap.get(t)[4] - allMap.get(t)[4];
+        }
+        return null;
+      });
+
+      const diffTrace = {
+        x: diffXs,
+        y: diffYs,
+        type: 'bar',
+        marker: { color: '#6b5f54' },
+        name: 'compare - all',
+        xaxis: 'x2',
+        yaxis: 'y2'
+      };
+
+      const layout = {
+        margin: { l: 50, r: 20, t: 30, b: 40 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        grid: { rows: 2, columns: 1, pattern: 'independent', roworder: 'top to bottom' },
+        xaxis: { title: 'Time', range: [new Date(startTs * 1000), new Date(endTs * 1000)] },
+        yaxis: { title: 'Diff % (weex - binance)' },
+        xaxis2: { title: 'Time', matches: 'x' },
+        yaxis2: { title: 'compare - all' },
+        font: { family: 'Space Grotesk, sans-serif', color: '#1e1b17' },
+        legend: { orientation: 'h' }
+      };
+
+      Plotly.react('chart', [allTrace, compareTrace, diffTrace], layout, { responsive: true });
+      setStatus(`Loaded all:${allRows.length} compare:${compareRows.length}`);
+      isDirtyRange = false;
+    }
+
+    function setupAutoRefresh() {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+      }
+      const seconds = Number(refreshRateEl.value);
+      if (seconds <= 0) {
+        refreshValueEl.textContent = 'Unlimit';
+        return;
+      }
+      refreshValueEl.textContent = `${seconds}s`;
+      autoTimer = setInterval(() => {
+        updateLatestSnapshot();
+        if (followLatestEl.checked || endNowEl.checked) {
+          loadData();
+          return;
+        }
+        if (!isDirtyRange) {
+          loadData();
+        }
+      }, seconds * 1000);
+    }
+
+    function setupLatestRefresh() {
+      if (latestTimer) {
+        clearInterval(latestTimer);
+      }
+      latestTimer = setInterval(() => {
+        updateLatestSnapshot();
+      }, 200);
+    }
+
+    function toggleEndNow() {
+      endEl.disabled = endNowEl.checked || followLatestEl.checked;
+      if (endNowEl.checked && !followLatestEl.checked) {
+        const endTs = Math.floor(Date.now() / 1000);
+        endEl.value = toInputValue(endTs);
+      }
+    }
+
+    loadBtn.addEventListener('click', () => loadData());
+    refreshRateEl.addEventListener('input', setupAutoRefresh);
+    followLatestEl.addEventListener('change', () => {
+      endNowEl.checked = followLatestEl.checked;
+      toggleEndNow();
+      loadData();
+    });
+    symbolEl.addEventListener('change', () => loadData());
+    endNowEl.addEventListener('change', () => {
+      toggleEndNow();
+      loadData();
+    });
+    startEl.addEventListener('input', () => {
+      isDirtyRange = true;
+      if (followLatestEl.checked || endNowEl.checked) {
+        followLatestEl.checked = false;
+        endNowEl.checked = false;
+        toggleEndNow();
+      }
+    });
+    endEl.addEventListener('input', () => {
+      isDirtyRange = true;
+      if (followLatestEl.checked || endNowEl.checked) {
+        followLatestEl.checked = false;
+        endNowEl.checked = false;
+        toggleEndNow();
+      }
+    });
+    windowMinutesEl.addEventListener('input', () => {
+      windowValueEl.textContent = `${windowMinutesEl.value} min`;
+    });
+    windowMinutesEl.addEventListener('change', () => loadData());
+
+    initialize().then(() => {
+      setupAutoRefresh();
+      setupLatestRefresh();
+    });
+  </script>
+</body>
+</html>
