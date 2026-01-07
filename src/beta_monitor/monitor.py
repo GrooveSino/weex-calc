@@ -86,6 +86,7 @@ async def monitor_beta(db_path: Path):
 
                         # 更新计数
                         display.update_counts[config.name] += 1
+                        display.set_session_written(display.session_written + 1)
 
                         # 保存结果
                         display.results[config.name] = result

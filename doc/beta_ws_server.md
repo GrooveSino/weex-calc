@@ -4,6 +4,7 @@
 
 通过 WebSocket 对外提供三组 Beta 与相关性数据（保守/平衡/激进），采用 32 位口令鉴权，按请求即时返回数据。
 服务端读取 `beta_monitor` 写入的 `beta_results` 表，不直接计算。
+所有 beta 相关数据记录来源于 `beta_monitor` 的实时计算写入。
 
 ## 服务器端部署
 

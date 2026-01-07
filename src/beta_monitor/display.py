@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Beta显示界面"""
 import time
-from datetime import datetime
+import sqlite3
+from datetime import datetime, timedelta
 from rich.layout import Layout
 from rich.panel import Panel
 from rich.text import Text
@@ -31,10 +32,31 @@ class MultiWindowDisplay:
         self.results = {}  # 存储每个窗口的最新结果
         self.update_counts = {name: 0 for name in calculators.keys()}
         self.next_update_times = {name: None for name in calculators.keys()}
+        self.start_time = time.time()
+        self.session_written = 0
+
+    def set_session_written(self, count: int) -> None:
+        self.session_written = count
+
+    def get_total_rows(self) -> int:
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.execute("SELECT COUNT(*) FROM beta_results")
+            total = cursor.fetchone()[0]
+            conn.close()
+            return total
+        except Exception:
+            return 0
 
     def generate_header(self) -> Panel:
         """生成头部信息"""
         now = datetime.now(tz=TIMEZONE_CST)
+        uptime = timedelta(seconds=int(time.time() - self.start_time))
+        days = uptime.days
+        hours, remainder = divmod(uptime.seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        uptime_str = f"{days}d:{hours:02d}h:{minutes:02d}m:{seconds:02d}s"
+        total_rows = self.get_total_rows()
 
         info_text = Text()
         info_text.append("📊 多周期Beta监控器\n\n", style="bold cyan")
@@ -44,6 +66,13 @@ class MultiWindowDisplay:
         info_text.append(f"{now.strftime('%Y-%m-%d %H:%M:%S')}\n", style="yellow")
         info_text.append(f"💾 数据库: ", style="dim")
         info_text.append(f"{self.db_path}\n\n", style="green")
+
+        info_text.append(f"⏱️ 运行时长: ", style="dim")
+        info_text.append(f"{uptime_str}  ", style="cyan")
+        info_text.append(f"📥 本次写入: ", style="dim")
+        info_text.append(f"{self.session_written}  ", style="green")
+        info_text.append(f"🧾 总记录: ", style="dim")
+        info_text.append(f"{total_rows}\n\n", style="magenta")
 
         # 算法参数
         info_text.append(f"⚙️  算法参数: ", style="bold magenta")
@@ -57,10 +86,6 @@ class MultiWindowDisplay:
     def generate_window_panel(self, config, result) -> Panel:
         """生成单个窗口的面板"""
         text = Text()
-
-        # 标题行
-        text.append(f"{config.emoji} {config.name}\n", style="bold yellow")
-        text.append(f"{config.window_hours}h / {config.refresh_interval}s\n\n", style="dim")
 
         # 更新信息
         update_count = self.update_counts.get(config.name, 0)
@@ -101,11 +126,15 @@ class MultiWindowDisplay:
             text.append(f"{result['correlation']:.3f}\n", style=f"{corr_color} bold")
 
             # 稳定性
+            text.append(f"稳定性: ", style="dim")
             if len(self.calculators[config.name].history) >= 3:
-                text.append(f"稳定性: ", style="dim")
                 stable_color = "green" if result['beta_stable'] else "red"
                 stable_text = "✓ 稳定" if result['beta_stable'] else "✗ 波动"
-                text.append(f"{stable_text}\n", style=f"{stable_color} bold")
+                text.append(f"{stable_text}", style=f"{stable_color} bold")
+                beta_std = result.get('beta_std', 0)
+                text.append(f"  σ={beta_std:.4f}\n", style="dim")
+            else:
+                text.append("等待数据\n", style="yellow")
 
             # 波动率
             text.append(f"波动率: ", style="dim")
@@ -170,7 +199,7 @@ class MultiWindowDisplay:
         """生成完整布局"""
         layout = Layout()
         layout.split_column(
-            Layout(name="header", size=7, minimum_size=7),
+            Layout(name="header", size=10, minimum_size=10),
             Layout(name="body", ratio=2, minimum_size=14),
             Layout(name="footer", ratio=1, minimum_size=16)
         )
