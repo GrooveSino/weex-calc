@@ -22,7 +22,7 @@ TIMEZONE_CST = timezone(timedelta(hours=8))
 DEFAULT_DB_PATH = "data/weex_ticks.db"
 DEFAULT_WINDOW_HOURS = 2.0  # 滚动窗口：2小时
 MIN_DATA_MINUTES = 15  # 至少需要15分钟数据
-REFRESH_INTERVAL = 30  # 每30秒更新一次
+REFRESH_INTERVAL = 10  # 每10秒更新一次
 CORRELATION_THRESHOLD = 0.6  # 相关性阈值
 BETA_STABILITY_THRESHOLD = 0.2  # beta波动阈值（20%）
 MAX_FILL_GAP = 5  # 前向填充最大时间差（秒）- 超过此值的历史数据被认为过时
