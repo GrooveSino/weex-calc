@@ -104,8 +104,8 @@ class MultiWindowDisplay:
 
             # 波动率
             text.append(f"波动率: ", style="dim")
-            text.append(f"BTC {result['std_btc']*100:.2f}%  ", style="cyan")
-            text.append(f"ETH {result['std_eth']*100:.2f}%\n\n", style="cyan")
+            text.append(f"BTC {result['std_btc']*100:.5f}%  ", style="cyan")
+            text.append(f"ETH {result['std_eth']*100:.5f}%\n\n", style="cyan")
 
             # 综合判断
             text.append(f"判断: ", style="dim")
