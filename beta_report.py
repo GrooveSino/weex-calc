@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 import typer
+from rich.progress import Progress, BarColumn, TimeRemainingColumn, TextColumn
 from plotly.subplots import make_subplots
 import plotly.graph_objects as go
 
@@ -15,7 +16,11 @@ from src.beta_monitor.config import (
     CONSERVATIVE_CONFIG,
     BALANCED_CONFIG,
     AGGRESSIVE_CONFIG,
+    CORRELATION_THRESHOLD,
+    BETA_STABILITY_THRESHOLD,
     DEFAULT_DB_PATH,
+    RESAMPLE_INTERVAL,
+    MAX_FILL_GAP,
     TIMEZONE_CST,
 )
 
@@ -92,15 +97,25 @@ def run(
     series = {cfg.name: {"beta": [], "corr": [], "points": []} for cfg in configs}
     xs = [datetime.fromtimestamp(ts, tz=TIMEZONE_CST) for ts in timepoints]
 
-    for ts in timepoints:
-        for cfg in configs:
-            result = calculator.calculate_beta(cfg.window_hours, end_ts=ts)
-            beta = result.get("beta") if result else None
-            corr = result.get("correlation") if result else None
-            points = result.get("data_points") if result else 0
-            series[cfg.name]["beta"].append(beta)
-            series[cfg.name]["corr"].append(corr)
-            series[cfg.name]["points"].append(points)
+    total_steps = len(timepoints) * len(configs)
+    progress = Progress(
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("{task.completed}/{task.total}"),
+        TimeRemainingColumn(),
+    )
+    with progress:
+        task = progress.add_task("Calculating beta", total=total_steps)
+        for ts in timepoints:
+            for cfg in configs:
+                result = calculator.calculate_beta(cfg.window_hours, end_ts=ts)
+                beta = result.get("beta") if result else None
+                corr = result.get("correlation") if result else None
+                points = result.get("data_points") if result else 0
+                series[cfg.name]["beta"].append(beta)
+                series[cfg.name]["corr"].append(corr)
+                series[cfg.name]["points"].append(points)
+                progress.advance(task, 1)
 
     fig = make_subplots(
         rows=2,
@@ -108,6 +123,16 @@ def run(
         shared_xaxes=True,
         subplot_titles=("Beta", "Correlation"),
         vertical_spacing=0.08,
+    )
+    config_text = (
+        f"Configs: {CONSERVATIVE_CONFIG.emoji}{CONSERVATIVE_CONFIG.name} "
+        f"{CONSERVATIVE_CONFIG.window_hours}h/{CONSERVATIVE_CONFIG.refresh_interval}s, "
+        f"{BALANCED_CONFIG.emoji}{BALANCED_CONFIG.name} "
+        f"{BALANCED_CONFIG.window_hours}h/{BALANCED_CONFIG.refresh_interval}s, "
+        f"{AGGRESSIVE_CONFIG.emoji}{AGGRESSIVE_CONFIG.name} "
+        f"{AGGRESSIVE_CONFIG.window_hours}h/{AGGRESSIVE_CONFIG.refresh_interval}s. "
+        f"Params: resample={RESAMPLE_INTERVAL}s, max_fill_gap={MAX_FILL_GAP}s, "
+        f"corr_threshold={CORRELATION_THRESHOLD}, beta_stability={BETA_STABILITY_THRESHOLD}."
     )
 
     color_map = {
@@ -150,6 +175,54 @@ def run(
         title=f"Beta/Correlation Report ({format_ts(start_ts)} -> {format_ts(end_ts)})",
         height=720,
         legend={"orientation": "h"},
+        annotations=[
+            {
+                "text": config_text,
+                "xref": "paper",
+                "yref": "paper",
+                "x": 0,
+                "y": -0.18,
+                "showarrow": False,
+                "align": "left",
+                "font": {"size": 12, "color": "#333"},
+            }
+        ],
+        shapes=[
+            {
+                "type": "rect",
+                "xref": "paper",
+                "yref": "y2",
+                "x0": 0,
+                "x1": 1,
+                "y0": CORRELATION_THRESHOLD,
+                "y1": 1,
+                "fillcolor": "rgba(46, 125, 50, 0.12)",
+                "line": {"width": 0},
+                "layer": "below",
+            },
+            {
+                "type": "rect",
+                "xref": "paper",
+                "yref": "y2",
+                "x0": 0,
+                "x1": 1,
+                "y0": -1,
+                "y1": CORRELATION_THRESHOLD,
+                "fillcolor": "rgba(198, 40, 40, 0.10)",
+                "line": {"width": 0},
+                "layer": "below",
+            },
+            {
+                "type": "line",
+                "xref": "paper",
+                "yref": "y2",
+                "x0": 0,
+                "x1": 1,
+                "y0": CORRELATION_THRESHOLD,
+                "y1": CORRELATION_THRESHOLD,
+                "line": {"color": "rgba(198, 40, 40, 0.8)", "width": 1, "dash": "dash"},
+            },
+        ],
     )
     fig.update_yaxes(title_text="Beta", row=1, col=1)
     fig.update_yaxes(title_text="Correlation", row=2, col=1)
