@@ -25,6 +25,8 @@ MIN_DATA_MINUTES = 15  # 至少需要15分钟数据
 REFRESH_INTERVAL = 30  # 每30秒更新一次
 CORRELATION_THRESHOLD = 0.6  # 相关性阈值
 BETA_STABILITY_THRESHOLD = 0.2  # beta波动阈值（20%）
+MAX_FILL_GAP = 5  # 前向填充最大时间差（秒）- 超过此值的历史数据被认为过时
+RESAMPLE_INTERVAL = 10  # 重采样间隔（秒）
 
 app = typer.Typer(help="Beta 监控器")
 console = Console()
@@ -84,37 +86,50 @@ class BetaCalculator:
         start_time = min(all_timestamps)
         end_time = max(all_timestamps)
 
-        # 使用 10 秒间隔重采样（平衡数据量和精度）
-        interval = 10
+        # 使用配置的重采样间隔（平衡数据量和精度）
+        interval = RESAMPLE_INTERVAL
         time_points = np.arange(int(start_time), int(end_time) + 1, interval)
 
         if len(time_points) < 2:
             return None, None
 
-        # 前向填充函数：对于每个时间点，找最近的历史价格
-        def forward_fill(data, time_points):
-            """对于每个时间点，使用最近的历史价格"""
+        # 前向填充函数：对于每个时间点，找最近的历史价格（带时间窗口限制）
+        def forward_fill(data, time_points, max_gap=5):
+            """对于每个时间点，使用最近的历史价格，但不超过 max_gap 秒
+
+            Args:
+                data: [(timestamp, price), ...] 数据列表
+                time_points: 采样时间点数组
+                max_gap: 最大允许的时间差（秒），超过此值的历史数据被认为过时
+            """
             prices = []
             data_sorted = sorted(data)  # 按时间排序
             data_idx = 0
             current_price = None
+            current_time = None
 
             for tp in time_points:
                 # 向前推进到 tp 之前的最后一个价格
                 while data_idx < len(data_sorted) and data_sorted[data_idx][0] <= tp:
                     current_price = data_sorted[data_idx][1]
+                    current_time = data_sorted[data_idx][0]
                     data_idx += 1
 
-                # 如果找到了价格，使用它；否则返回 None 表示此时间点之前无数据
-                if current_price is not None:
-                    prices.append(current_price)
+                # 检查时间差：只有在 max_gap 秒内的数据才有效
+                if current_price is not None and current_time is not None:
+                    time_diff = tp - current_time
+                    if time_diff <= max_gap:
+                        prices.append(current_price)
+                    else:
+                        # 数据过时，不使用
+                        prices.append(None)
                 else:
                     prices.append(None)
 
             return prices
 
-        btc_prices = forward_fill(btc_data, time_points)
-        eth_prices = forward_fill(eth_data, time_points)
+        btc_prices = forward_fill(btc_data, time_points, max_gap=MAX_FILL_GAP)
+        eth_prices = forward_fill(eth_data, time_points, max_gap=MAX_FILL_GAP)
 
         # 只保留两者都有价格的时间点
         aligned_btc = []
