@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 import typer
+import click
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -28,14 +29,14 @@ def _run(
 
 @app.callback(invoke_without_command=True)
 def main(
+    ctx: click.Context,
     db_path: Path = typer.Option(DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite DB path"),
     secret_path: Path = typer.Option(Path("keysecret"), "--secret-path", help="Secret file path"),
     host: str = typer.Option("0.0.0.0", "--host", help="Host to bind"),
     port: int = typer.Option(9011, "--port", help="Port to listen on"),
     rate_hz: float = typer.Option(5.0, "--rate-hz", help="Max request rate per connection"),
-    ctx: typer.Context | None = None,
 ) -> None:
-    if ctx and ctx.invoked_subcommand:
+    if ctx.invoked_subcommand:
         return
     _run(db_path, secret_path, host, port, rate_hz)
 

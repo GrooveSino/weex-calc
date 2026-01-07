@@ -37,17 +37,6 @@ chmod 600 keysecret
 默认监听 `0.0.0.0:9011`：
 
 ```bash
-python scripts/beta_ws_server.py run \
-  --db-path data/weex_ticks.db \
-  --secret-path keysecret \
-  --host 0.0.0.0 \
-  --port 9011 \
-  --rate-hz 5
-```
-
-也可以直接不带 `run`：
-
-```bash
 python scripts/beta_ws_server.py \
   --db-path data/weex_ticks.db \
   --secret-path keysecret \
