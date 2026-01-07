@@ -138,13 +138,24 @@ class MultiWindowDisplay:
             text.append(f"BTC ${btc_price:,.2f}  ", style="cyan")
             text.append(f"ETH ${eth_price:,.2f}\n\n", style="cyan")
 
-            # 场景1
-            text.append(f"【场景1】ETH为盈利腿:  ", style="green bold")
-            text.append(f"Long ETH $1M → Short BTC ${1_000_000/beta:,.0f}\n", style="dim")
+            # 场景1：ETH为盈利腿
+            text.append(f"【场景1】ETH 为盈利腿:\n", style="cyan bold")
+            text.append(f"  做多 ETH: $1,000,000\n", style="green")
+            text.append(f"  做空 BTC: ${1_000_000/beta:,.0f}\n", style="red")
+            text.append(f"  比例: 1 : {1/beta:.4f}\n\n", style="dim")
 
-            # 场景2
-            text.append(f"【场景2】BTC为盈利腿:  ", style="green bold")
-            text.append(f"Long BTC $1M → Short ETH ${1_000_000*beta:,.0f}", style="dim")
+            # 场景2：BTC为盈利腿
+            text.append(f"【场景2】BTC 为盈利腿:\n", style="cyan bold")
+            text.append(f"  做多 BTC: $1,000,000\n", style="green")
+            text.append(f"  做空 ETH: ${1_000_000*beta:,.0f}\n", style="red")
+            text.append(f"  比例: 1 : {beta:.4f}\n\n", style="dim")
+
+            # Beta含义说明
+            text.append(f"含义说明:\n", style="yellow bold")
+            if beta > 1:
+                text.append(f"  ETH涨1% → BTC预期涨{beta:.2f}%", style="dim")
+            else:
+                text.append(f"  ETH涨1% → BTC预期涨{beta:.2f}%", style="dim")
         else:
             text.append("等待平衡窗口数据...", style="dim")
 
@@ -156,7 +167,7 @@ class MultiWindowDisplay:
         layout.split_column(
             Layout(name="header", size=7),
             Layout(name="body"),
-            Layout(name="footer", size=6)
+            Layout(name="footer", size=12)
         )
 
         # 头部
