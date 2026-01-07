@@ -75,12 +75,23 @@ class BetaCalculator:
         return btc_data, eth_data
 
     def align_data(self, btc_data, eth_data):
-        """对齐时间戳，确保BTC和ETH的数据点对应"""
-        # 转换为字典
-        btc_dict = {ts: price for ts, price in btc_data}
-        eth_dict = {ts: price for ts, price in eth_data}
+        """对齐时间戳，使用重采样到整秒的方式"""
+        if not btc_data or not eth_data:
+            return None, None
 
-        # 找到共同的时间戳
+        # 将数据按整秒分组，每秒取最后一个价格
+        def resample_to_seconds(data):
+            """重采样到整秒，每秒取最后一个价格"""
+            result = {}
+            for ts, price in data:
+                second = int(ts)  # 向下取整到秒
+                result[second] = price  # 同一秒的数据会被覆盖，保留最后一个
+            return result
+
+        btc_dict = resample_to_seconds(btc_data)
+        eth_dict = resample_to_seconds(eth_data)
+
+        # 找到共同的时间戳（整秒）
         common_ts = sorted(set(btc_dict.keys()) & set(eth_dict.keys()))
 
         if len(common_ts) < 2:
