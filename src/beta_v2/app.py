@@ -3,13 +3,14 @@
 import argparse
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 import sys
 
 from rich.live import Live
 
-from src.beta_monitor.calculator import BetaCalculator
-from src.beta_monitor.config import DEFAULT_DB_PATH
+from src.beta_v1.calculator import BetaCalculator
+from src.beta_v1.config import ALL_CONFIGS, DEFAULT_DB_PATH, TIMEZONE_CST
 from src.beta_v2.blending import BetaBlender
 from src.beta_v2.calculator import WindowCalculator
 from src.beta_v2.config import DEFAULT_CONFIG
@@ -19,12 +20,17 @@ from src.beta_v2.prices import fetch_latest_prices
 from src.beta_v2.smoothing import ExponentialMA
 from src.beta_v2.tui import build_layout, console
 from src.beta_v2.webserver import start_web_server
+from src.beta_v2.storage import write_beta_v2
 
 
 def run_loop(db_path: Path, host: str, port: int, html_path: Path, debug: bool) -> None:
     fetcher = BetaCalculator(db_path)
     calculator = WindowCalculator(fetcher)
-    monitor = BetaMonitor(calculator, DEFAULT_CONFIG.stability_threshold)
+    monitor = BetaMonitor(
+        calculator,
+        DEFAULT_CONFIG.stability_threshold,
+        per_window_thresholds=DEFAULT_CONFIG.stability_thresholds,
+    )
     blender = BetaBlender(DEFAULT_CONFIG)
     ema = ExponentialMA(DEFAULT_CONFIG.ema_alpha)
 
@@ -57,6 +63,46 @@ def run_loop(db_path: Path, host: str, port: int, html_path: Path, debug: bool) 
                     latest_prices,
                     raw_beta_final=beta_final,
                 )
+                ts_iso = datetime.fromtimestamp(now, tz=TIMEZONE_CST).isoformat()
+                records = []
+                for cfg in ALL_CONFIGS:
+                    result = results.get(cfg.name)
+                    metrics = result.metrics if result else None
+                    updated_at = result.updated_at if result else now
+                    updated_at_iso = datetime.fromtimestamp(updated_at, tz=TIMEZONE_CST).isoformat()
+                    records.append(
+                        {
+                            "ts": now,
+                            "ts_iso": ts_iso,
+                            "window_name": cfg.name,
+                            "window_hours": cfg.window_hours,
+                            "beta": metrics.beta if metrics else None,
+                            "correlation": metrics.correlation if metrics else None,
+                            "alpha": metrics.alpha if metrics else None,
+                            "residual_std": metrics.residual_std if metrics else None,
+                            "cov": metrics.cov if metrics else None,
+                            "var_eth": metrics.var_eth if metrics else None,
+                            "std_btc": metrics.std_btc if metrics else None,
+                            "std_eth": metrics.std_eth if metrics else None,
+                            "beta_std": result.beta_std if result else None,
+                            "beta_stable": result.beta_stable if result else None,
+                            "data_points": metrics.data_points if metrics else 0,
+                            "error": result.error if result else None,
+                            "updated_at": updated_at,
+                            "updated_at_iso": updated_at_iso,
+                            "beta_final": smooth_beta,
+                            "beta_final_raw": beta_final,
+                            "confidence": final_corr,
+                            "weight_mode": DEFAULT_CONFIG.weight_mode,
+                            "ema_alpha": DEFAULT_CONFIG.ema_alpha,
+                            "weight_info": weight_info,
+                            "btc_price": latest_prices.get("btc", {}).get("price") if latest_prices.get("btc") else None,
+                            "btc_ts": latest_prices.get("btc", {}).get("ts") if latest_prices.get("btc") else None,
+                            "eth_price": latest_prices.get("eth", {}).get("price") if latest_prices.get("eth") else None,
+                            "eth_ts": latest_prices.get("eth", {}).get("ts") if latest_prices.get("eth") else None,
+                        }
+                    )
+                write_beta_v2(db_path, records)
                 with lock:
                     state["payload"] = payload
                 layout = build_layout(results, smooth_beta, weight_info, db_path, web_url)

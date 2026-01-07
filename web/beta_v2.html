@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="beta_v2.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tippy.js@6/dist/tippy.css" />
@@ -30,6 +33,7 @@
         <div class="big-number" id="betaFinal">--</div>
         <div class="hero-sub" id="betaFinalRaw">--</div>
         <div class="hero-sub" id="example">--</div>
+        <div class="hero-sub" id="orderNote">--</div>
         <div class="confidence">
           <div class="confidence-label">
             可信度
@@ -66,18 +70,18 @@
 
     <section class="card full">
       <div class="block-title">
-        OLS 关系式
-        <button class="info-btn" data-tippy-content="OLS 线性回归：r_btc = α + β·r_eth + ε，用于估计对冲比例与残差。">i</button>
-      </div>
-      <div id="olsFormula" class="line-list"></div>
-    </section>
-
-    <section class="card full">
-      <div class="block-title">
         最新行情
         <button class="info-btn" data-tippy-content="来自数据库的最新 BTC/ETH 价格与时间戳。">i</button>
       </div>
       <div class="ticker-row" id="latestPrices"></div>
+    </section>
+
+    <section class="card full">
+      <div class="block-title">
+        OLS 关系式
+        <button class="info-btn" data-tippy-content="OLS 线性回归：r_btc = α + β·r_eth + ε，用于估计对冲比例与残差。">i</button>
+      </div>
+      <div id="olsFormula" class="line-list"></div>
     </section>
 
     <section class="card full">

@@ -1,5 +1,5 @@
 """Weight blending for beta v2."""
-from src.beta_monitor.config import ALL_CONFIGS
+from src.beta_v1.config import ALL_CONFIGS
 from src.beta_v2.config import BetaV2Config
 from src.beta_v2.models import WindowResult
 
@@ -11,8 +11,8 @@ class BetaBlender:
     def blend(self, results: dict[str, WindowResult]) -> tuple[float | None, str, float | None]:
         weights = self._calculate_weights(results)
         info = self._weight_info(results, weights)
-        beta_final = self._weighted_average(results, weights)
-        final_corr = self._weighted_correlation(results, weights)
+        beta_final = self._weighted_average(results, weights, field="beta")
+        final_corr = self._weighted_average(results, weights, field="correlation")
         return beta_final, info, final_corr
 
     def _calculate_weights(self, results: dict[str, WindowResult]) -> dict[str, float]:
@@ -36,7 +36,10 @@ class BetaBlender:
             m = result.metrics
             corr_adj = max(0.0, m.correlation - self._config.dynamic_corr_floor)
             eps_safe = max(m.residual_std, self._config.dynamic_eps_floor)
-            weights[cfg.name] = corr_adj / eps_safe
+            weight = corr_adj / eps_safe
+            if result.beta_stable is False:
+                weight *= self._config.unstable_weight_factor
+            weights[cfg.name] = weight
         return weights
 
     def _weight_info(self, results: dict[str, WindowResult], weights: dict[str, float]) -> str:
@@ -54,7 +57,12 @@ class BetaBlender:
                 parts.append(f"{label}: {display_weight:.2f} * {beta:.6f}")
         return " | ".join(parts)
 
-    def _weighted_average(self, results: dict[str, WindowResult], weights: dict[str, float]) -> float | None:
+    def _weighted_average(
+        self,
+        results: dict[str, WindowResult],
+        weights: dict[str, float],
+        field: str,
+    ) -> float | None:
         total = 0.0
         weight_sum = 0.0
         for cfg in ALL_CONFIGS:
@@ -62,18 +70,9 @@ class BetaBlender:
             if not result or not result.metrics:
                 continue
             weight = weights.get(cfg.name, 0.0)
-            total += weight * result.metrics.beta
-            weight_sum += weight
-        return total / weight_sum if weight_sum > 0 else None
-
-    def _weighted_correlation(self, results: dict[str, WindowResult], weights: dict[str, float]) -> float | None:
-        total = 0.0
-        weight_sum = 0.0
-        for cfg in ALL_CONFIGS:
-            result = results.get(cfg.name)
-            if not result or not result.metrics:
+            value = getattr(result.metrics, field, None)
+            if value is None:
                 continue
-            weight = weights.get(cfg.name, 0.0)
-            total += weight * result.metrics.correlation
+            total += weight * value
             weight_sum += weight
         return total / weight_sum if weight_sum > 0 else None

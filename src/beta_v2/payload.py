@@ -1,7 +1,7 @@
 """Payload assembly for beta v2."""
 import time
 
-from src.beta_monitor.config import ALL_CONFIGS
+from src.beta_v1.config import ALL_CONFIGS
 from src.beta_v2.config import DEFAULT_CONFIG
 from src.beta_v2.models import WindowResult
 
@@ -24,6 +24,7 @@ def build_payload(
         "confidence": final_corr,
         "confidence_threshold": DEFAULT_CONFIG.correlation_threshold,
         "weight_info": weight_info,
+        "stability_thresholds": DEFAULT_CONFIG.stability_thresholds,
         "configs": [],
         "example": None,
         "latest_prices": latest_prices,
@@ -45,7 +46,11 @@ def build_payload(
                 "std_eth": metrics.std_eth if metrics else None,
                 "alpha": metrics.alpha if metrics else None,
                 "eps_std": metrics.residual_std if metrics else None,
-                "beta_std": res.beta_std if res else None,
+                "beta_volatility": (
+                    (res.beta_std / abs(metrics.beta))
+                    if res and res.beta_std is not None and metrics and metrics.beta
+                    else None
+                ),
                 "beta_stable": res.beta_stable if res else None,
                 "updated_at": res.updated_at if res else None,
                 "data_points": metrics.data_points if metrics else 0,

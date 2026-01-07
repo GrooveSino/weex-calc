@@ -8,7 +8,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from src.beta_monitor.config import ALL_CONFIGS, TIMEZONE_CST
+from src.beta_v1.config import ALL_CONFIGS, TIMEZONE_CST
 from src.beta_v2.config import DEFAULT_CONFIG
 from src.beta_v2.models import WindowResult
 

@@ -4,7 +4,8 @@ import time
 
 import numpy as np
 
-from src.beta_monitor.calculator import BetaCalculator
+from src.beta_v1.calculator import BetaCalculator
+from src.beta_v2.config import BetaV2Config, DEFAULT_CONFIG
 from src.beta_v2.models import BetaMetrics, WindowResult
 
 
@@ -16,6 +17,7 @@ class DataError(Exception):
 class WindowCalculator:
     """Pure calculator for a single time window."""
     fetcher: BetaCalculator
+    config: BetaV2Config = DEFAULT_CONFIG
 
     def compute(self, name: str, window_hours: float, end_ts: float) -> WindowResult:
         try:
@@ -31,7 +33,11 @@ class WindowCalculator:
         btc_data, eth_data = self.fetcher.get_data(window_hours, end_ts)
         if btc_data is None or eth_data is None:
             raise DataError("no_data")
-        btc_prices, eth_prices = self.fetcher.align_data(btc_data, eth_data)
+        btc_prices, eth_prices = self.fetcher.align_data(
+            btc_data,
+            eth_data,
+            interval=self.config.resample_interval,
+        )
         if btc_prices is None or eth_prices is None:
             raise DataError("align_failed")
         return btc_prices, eth_prices

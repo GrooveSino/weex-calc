@@ -2,6 +2,7 @@ const statusEl = document.getElementById('status');
 const tsEl = document.getElementById('timestamp');
 const betaFinalEl = document.getElementById('betaFinal');
 const betaFinalRawEl = document.getElementById('betaFinalRaw');
+const orderNoteEl = document.getElementById('orderNote');
 const exampleEl = document.getElementById('example');
 const weightInfoEl = document.getElementById('weightInfo');
 const olsEl = document.getElementById('olsFormula');
@@ -155,6 +156,9 @@ function update(data) {
   if (data.example) {
     exampleEl.textContent = `BTC 多 ${data.example.btc_long.toFixed(0)} → ETH 空 ${data.example.eth_short.toFixed(0)}`;
   }
+  if (orderNoteEl) {
+    orderNoteEl.textContent = '顺序：先 BTC 建仓，再用 ETH 反向对冲';
+  }
   const rawWeightParts = (data.weight_info || '').split('|').map(part => part.trim()).filter(Boolean);
   const weightParts = rawWeightParts.map(part => sanitizeWeightPart(part).replace(/\*/g, '\\cdot'));
   if (weightParts.length) {
@@ -226,14 +230,23 @@ function update(data) {
     const stability = cfg.beta_stable === null || cfg.beta_stable === undefined
       ? '等待数据'
       : (cfg.beta_stable ? '稳定' : '波动');
-    const stabilitySigma = cfg.beta_std !== null && cfg.beta_std !== undefined ? `\\,(\\sigma=${fmtExp(cfg.beta_std)})` : '';
+    const volatilityValue = cfg.beta_volatility !== null && cfg.beta_volatility !== undefined
+      ? Number(cfg.beta_volatility).toFixed(5)
+      : null;
+    const stabilitySigma = volatilityValue ? `\\,(v=${volatilityValue})` : '';
     const cfgClass = getConfigClass(cfg.name);
-    const betaLine = `\\text{${cfg.name}}:\\; \\beta = ${fmt(cfg.beta)}\\quad \\rho = ${fmt(cfg.correlation)}\\quad \\text{稳定性} = \\text{${stability}}${stabilitySigma}`;
-    betaLines.push({ text: betaLine, className: cfgClass });
+    const threshold = data.stability_thresholds?.[cfg.name];
+    const thresholdText = threshold !== undefined ? `\\,(\\tau=${Number(threshold).toFixed(5)})` : '';
+    const lineClass = cfg.beta_stable === null || cfg.beta_stable === undefined
+      ? cfgClass
+      : `${cfgClass} ${cfg.beta_stable ? 'stable' : 'unstable'}`.trim();
+    const betaLine = `\\text{${cfg.name}}:\\; \\beta = ${fmt(cfg.beta)}\\quad \\rho = ${fmt(cfg.correlation)}\\quad \\text{稳定性} = \\text{${stability}}${stabilitySigma}\\quad \\text{阈值} = ${thresholdText}`;
+    betaLines.push({ text: betaLine, className: lineClass });
     if (cfg.beta === null) return;
-    lines.push(`\\beta = \\frac{\\operatorname{Cov}(r_{btc}, r_{eth})}{\\operatorname{Var}(r_{eth})} = ${fmt(cfg.beta)}`);
+    const windowTag = `${cfg.window_hours}h`;
+    lines.push(`\\beta_{${windowTag}} = \\frac{\\operatorname{Cov}(r_{btc}, r_{eth})}{\\operatorname{Var}(r_{eth})} = ${fmt(cfg.beta)}`);
     if (cfg.alpha !== null) {
-      lines.push(`r_{btc} = \\alpha(${fmtExp(cfg.alpha)}) + \\beta(${fmt(cfg.beta)}) \\cdot r_{eth} + \\varepsilon(\\sigma=${fmtExp(cfg.eps_std)})`);
+      lines.push(`r_{btc} = \\alpha_{${windowTag}}(${fmtExp(cfg.alpha)}) + \\beta_{${windowTag}}(${fmt(cfg.beta)}) \\cdot r_{eth} + \\varepsilon(\\sigma_{${windowTag}}=${fmtExp(cfg.eps_std)})`);
     }
   });
   setMathList(olsEl, lines.length ? lines : ['waiting...']);
@@ -244,20 +257,42 @@ function update(data) {
     const btcTs = data.latest_prices.btc?.ts;
     const ethPrice = data.latest_prices.eth?.price;
     const ethTs = data.latest_prices.eth?.ts;
-    latestPricesEl.innerHTML = `
-      <div class="ticker">
-        <div class="ticker-title">BTC</div>
-        <div class="ticker-price">${btcPrice ? Number(btcPrice).toFixed(2) : '--'}</div>
-        <div class="ticker-meta">${btcTs ? formatTime(btcTs) : `latest ${TZ_LABEL}`}</div>
-      </div>
-      <div class="ticker">
-        <div class="ticker-title">ETH</div>
-        <div class="ticker-price">${ethPrice ? Number(ethPrice).toFixed(2) : '--'}</div>
-        <div class="ticker-meta">${ethTs ? formatTime(ethTs) : `latest ${TZ_LABEL}`}</div>
-      </div>
-    `;
+    const btcEl = latestPricesEl.querySelector('[data-role="btc"]');
+    const ethEl = latestPricesEl.querySelector('[data-role="eth"]');
+    if (!btcEl || !ethEl) {
+      latestPricesEl.innerHTML = `
+        <div class="ticker" data-role="btc">
+          <div class="ticker-title">BTC</div>
+          <div class="ticker-price1">--</div>
+          <div class="ticker-meta">--</div>
+        </div>
+        <div class="ticker" data-role="eth">
+          <div class="ticker-title">ETH</div>
+          <div class="ticker-price2">--</div>
+          <div class="ticker-meta">--</div>
+        </div>
+      `;
+    }
+    const btcPriceEl = latestPricesEl.querySelector('[data-role="btc"] .ticker-price1');
+    const btcMetaEl = latestPricesEl.querySelector('[data-role="btc"] .ticker-meta');
+    const ethPriceEl = latestPricesEl.querySelector('[data-role="eth"] .ticker-price2');
+    const ethMetaEl = latestPricesEl.querySelector('[data-role="eth"] .ticker-meta');
+    if (btcPriceEl) {
+      btcPriceEl.textContent = btcPrice ? Number(btcPrice).toFixed(2) : '--';
+    }
+    if (btcMetaEl) {
+      btcMetaEl.textContent = btcTs ? formatTime(btcTs) : `latest ${TZ_LABEL}`;
+    }
+    if (ethPriceEl) {
+      ethPriceEl.textContent = ethPrice ? Number(ethPrice).toFixed(2) : '--';
+    }
+    if (ethMetaEl) {
+      ethMetaEl.textContent = ethTs ? formatTime(ethTs) : `latest ${TZ_LABEL}`;
+    }
   } else {
-    latestPricesEl.innerHTML = '<div class="line">waiting...</div>';
+    if (!latestPricesEl.querySelector('.line')) {
+      latestPricesEl.innerHTML = '<div class="line">waiting...</div>';
+    }
   }
 
   panelsEl.innerHTML = '';
@@ -265,6 +300,9 @@ function update(data) {
     const panel = document.createElement('div');
     const panelClass = getConfigClass(cfg.name);
     panel.className = panelClass ? `card panel ${panelClass}` : 'card panel';
+    const panelVolatility = cfg.beta_volatility !== null && cfg.beta_volatility !== undefined
+      ? Number(cfg.beta_volatility).toFixed(5)
+      : null;
     let countdownText = '--';
     if (cfg.refresh_interval <= 1) {
       countdownText = '实时更新';
@@ -273,6 +311,9 @@ function update(data) {
       const remaining = Math.max(0, cfg.refresh_interval - elapsed);
       countdownText = `${Math.ceil(remaining)}s`;
     }
+    const statusClass = cfg.beta_stable === null || cfg.beta_stable === undefined
+      ? 'status-pending'
+      : (cfg.beta_stable ? 'status-stable' : 'status-unstable');
     panel.innerHTML = `
       <h3>${cfg.name}</h3>
       <small>${cfg.window_hours}h / ${cfg.refresh_interval}s</small>
@@ -280,8 +321,8 @@ function update(data) {
         <div>Beta<br><strong>${fmt(cfg.beta)}</strong></div>
         <div>Corr<br><strong>${fmt(cfg.correlation)}</strong></div>
         <div>倒计时<br><strong>${countdownText}</strong></div>
-        <div>稳定性<br><strong>${cfg.beta_stable ? '稳定' : (cfg.beta_stable === false ? '波动' : '等待')}</strong></div>
-        <div><span data-katex="\\beta\\,\\sigma"></span><br><strong>${cfg.beta_std !== null && cfg.beta_std !== undefined ? fmtExp(cfg.beta_std) : '--'}</strong></div>
+        <div>稳定性<br><strong class="${statusClass}">${cfg.beta_stable ? '稳定' : (cfg.beta_stable === false ? '波动' : '等待')}</strong></div>
+        <div>Volatility<br><strong>${panelVolatility ?? '--'}</strong></div>
         <div>Cov<br><strong>${fmtExp(cfg.cov)}</strong></div>
         <div>Var_eth<br><strong>${fmtExp(cfg.var_eth)}</strong></div>
         <div>Std_btc<br><strong>${fmtExp(cfg.std_btc)}</strong></div>

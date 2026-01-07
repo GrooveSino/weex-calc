@@ -1,7 +1,7 @@
 """Stateful beta monitor."""
 import time
 
-from src.beta_monitor.config import ALL_CONFIGS
+from src.beta_v1.config import ALL_CONFIGS
 from src.beta_v2.calculator import WindowCalculator
 from src.beta_v2.models import BetaHistory, WindowResult
 
@@ -9,9 +9,15 @@ from src.beta_v2.models import BetaHistory, WindowResult
 class BetaMonitor:
     """Update window results on schedule and track stability."""
 
-    def __init__(self, calculator: WindowCalculator, stability_threshold: float) -> None:
+    def __init__(
+        self,
+        calculator: WindowCalculator,
+        stability_threshold: float,
+        per_window_thresholds: dict[str, float] | None = None,
+    ) -> None:
         self._calculator = calculator
         self._stability_threshold = stability_threshold
+        self._per_window_thresholds = per_window_thresholds or {}
         self._cache: dict[str, WindowResult] = {}
         self._last_update: dict[str, float] = {cfg.name: 0.0 for cfg in ALL_CONFIGS}
         self._histories: dict[str, BetaHistory] = {cfg.name: BetaHistory() for cfg in ALL_CONFIGS}
@@ -24,7 +30,8 @@ class BetaMonitor:
                     history = self._histories[cfg.name]
                     history.append(result.metrics.beta)
                     result.beta_std = history.recent_std()
-                    result.beta_stable = history.is_stable(self._stability_threshold)
+                    threshold = self._per_window_thresholds.get(cfg.name, self._stability_threshold)
+                    result.beta_stable = history.is_stable(threshold)
                 self._cache[cfg.name] = result
                 self._last_update[cfg.name] = now
         return dict(self._cache)
