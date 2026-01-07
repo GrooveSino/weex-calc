@@ -45,6 +45,17 @@ python scripts/beta_ws_server.py run \
   --rate-hz 5
 ```
 
+也可以直接不带 `run`：
+
+```bash
+python scripts/beta_ws_server.py \
+  --db-path data/weex_ticks.db \
+  --secret-path keysecret \
+  --host 0.0.0.0 \
+  --port 9011 \
+  --rate-hz 5
+```
+
 参数说明：
 
 - `--db-path`：SQLite 数据库路径（需要包含 `ticks` 表）
