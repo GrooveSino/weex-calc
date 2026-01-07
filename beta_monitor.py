@@ -75,32 +75,59 @@ class BetaCalculator:
         return btc_data, eth_data
 
     def align_data(self, btc_data, eth_data):
-        """对齐时间戳，使用重采样到整秒的方式"""
+        """对齐时间戳，使用固定间隔重采样 + 前向填充"""
         if not btc_data or not eth_data:
             return None, None
 
-        # 将数据按整秒分组，每秒取最后一个价格
-        def resample_to_seconds(data):
-            """重采样到整秒，每秒取最后一个价格"""
-            result = {}
-            for ts, price in data:
-                second = int(ts)  # 向下取整到秒
-                result[second] = price  # 同一秒的数据会被覆盖，保留最后一个
-            return result
+        # 确定时间范围
+        all_timestamps = [ts for ts, _ in btc_data] + [ts for ts, _ in eth_data]
+        start_time = min(all_timestamps)
+        end_time = max(all_timestamps)
 
-        btc_dict = resample_to_seconds(btc_data)
-        eth_dict = resample_to_seconds(eth_data)
+        # 使用 10 秒间隔重采样（平衡数据量和精度）
+        interval = 10
+        time_points = np.arange(int(start_time), int(end_time) + 1, interval)
 
-        # 找到共同的时间戳（整秒）
-        common_ts = sorted(set(btc_dict.keys()) & set(eth_dict.keys()))
-
-        if len(common_ts) < 2:
+        if len(time_points) < 2:
             return None, None
 
-        btc_prices = [btc_dict[ts] for ts in common_ts]
-        eth_prices = [eth_dict[ts] for ts in common_ts]
+        # 前向填充函数：对于每个时间点，找最近的历史价格
+        def forward_fill(data, time_points):
+            """对于每个时间点，使用最近的历史价格"""
+            prices = []
+            data_sorted = sorted(data)  # 按时间排序
+            data_idx = 0
+            current_price = None
 
-        return np.array(btc_prices), np.array(eth_prices)
+            for tp in time_points:
+                # 向前推进到 tp 之前的最后一个价格
+                while data_idx < len(data_sorted) and data_sorted[data_idx][0] <= tp:
+                    current_price = data_sorted[data_idx][1]
+                    data_idx += 1
+
+                # 如果找到了价格，使用它；否则返回 None 表示此时间点之前无数据
+                if current_price is not None:
+                    prices.append(current_price)
+                else:
+                    prices.append(None)
+
+            return prices
+
+        btc_prices = forward_fill(btc_data, time_points)
+        eth_prices = forward_fill(eth_data, time_points)
+
+        # 只保留两者都有价格的时间点
+        aligned_btc = []
+        aligned_eth = []
+        for b, e in zip(btc_prices, eth_prices):
+            if b is not None and e is not None:
+                aligned_btc.append(b)
+                aligned_eth.append(e)
+
+        if len(aligned_btc) < 2:
+            return None, None
+
+        return np.array(aligned_btc), np.array(aligned_eth)
 
     def calculate_log_returns(self, prices):
         """计算对数收益率"""
