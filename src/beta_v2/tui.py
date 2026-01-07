@@ -1,0 +1,101 @@
+"""TUI layout for beta v2."""
+from datetime import datetime
+from pathlib import Path
+
+from rich.console import Console
+from rich.layout import Layout
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from src.beta_monitor.config import ALL_CONFIGS, TIMEZONE_CST
+from src.beta_v2.config import DEFAULT_CONFIG
+from src.beta_v2.models import WindowResult
+
+console = Console()
+
+
+def build_layout(
+    results: dict[str, WindowResult],
+    beta_final: float | None,
+    weight_info: str,
+    db_path: Path,
+    web_url: str,
+) -> Layout:
+    layout = Layout()
+    layout.split_column(
+        Layout(name="header", size=6),
+        Layout(name="body", ratio=1),
+        Layout(name="footer", size=20),
+    )
+
+    now = datetime.now(tz=TIMEZONE_CST).strftime("%Y-%m-%d %H:%M:%S")
+    header = Text()
+    header.append("📊 Beta v2 (OLS + 分层融合)\n", style="bold cyan")
+    header.append(f"时间: {now}\n", style="yellow")
+    header.append(f"DB: {db_path}\n", style="green")
+    header.append(f"Web: {web_url}\n", style="cyan")
+    header.append("公式: beta = Cov(r_btc, r_eth) / Var(r_eth)", style="dim")
+    layout["header"].update(Panel(header, border_style="blue"))
+
+    table = Table(title="窗口 Beta 明细", show_header=True, header_style="bold magenta")
+    table.add_column("配置", style="bold white")
+    table.add_column("Beta", justify="right")
+    table.add_column("Corr", justify="right")
+    table.add_column("Cov", justify="right")
+    table.add_column("Var_eth", justify="right")
+    table.add_column("Std_btc", justify="right")
+    table.add_column("Std_eth", justify="right")
+    table.add_column("点数", justify="right")
+    table.add_column("错误", justify="right")
+
+    for cfg in ALL_CONFIGS:
+        res = results.get(cfg.name)
+        metrics = res.metrics if res else None
+        table.add_row(
+            f"{cfg.emoji} {cfg.name} {cfg.window_hours}h",
+            "" if not metrics else f"{metrics.beta:.6f}",
+            "" if not metrics else f"{metrics.correlation:.6f}",
+            "" if not metrics else f"{metrics.cov:.6e}",
+            "" if not metrics else f"{metrics.var_eth:.6e}",
+            "" if not metrics else f"{metrics.std_btc:.6e}",
+            "" if not metrics else f"{metrics.std_eth:.6e}",
+            str(metrics.data_points if metrics else 0),
+            res.error if res else "",
+        )
+
+    layout["body"].update(Panel(table, border_style="green"))
+
+    footer = Text()
+    footer.append("OLS 公式 (含当前值):\n", style="bold yellow")
+    for cfg in ALL_CONFIGS:
+        res = results.get(cfg.name)
+        metrics = res.metrics if res else None
+        label = f"{cfg.window_hours}h"
+        if not metrics:
+            footer.append(f"{label}: β = Cov/Var = N/A\n", style="dim")
+            continue
+        footer.append(
+            f"{label}: β = Cov(r_btc,r_eth)({metrics.cov:.6e}) / Var(r_eth)({metrics.var_eth:.6e}) = {metrics.beta:.6f}\n",
+            style="cyan",
+        )
+        footer.append(
+            f"{label}: r_btc = α({metrics.alpha:.6e}) + β({metrics.beta:.6f}) * r_eth + ε(σ={metrics.residual_std:.6e})\n",
+            style="dim",
+        )
+    footer.append("\n融合公式 (频率分层):\n", style="bold yellow")
+    footer.append(weight_info + "\n\n", style="cyan")
+    footer.append("beta_final = ", style="dim")
+    if beta_final is None:
+        footer.append("N/A\n", style="red")
+    else:
+        footer.append(f"{beta_final:.6f}\n", style="bold green")
+        example_long = DEFAULT_CONFIG.example_notional
+        hedge_short = example_long * beta_final
+        footer.append(
+            f"示例: BTC 多 {example_long:.0f} USDT → ETH 空 {hedge_short:.0f} USDT\n",
+            style="bold magenta",
+        )
+    layout["footer"].update(Panel(footer, border_style="magenta"))
+
+    return layout

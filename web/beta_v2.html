@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Beta v2 Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="beta_v2.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tippy.js@6/dist/tippy.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Beta v2 Dashboard</h1>
+      <div class="meta" id="status">Waiting for data...</div>
+    </div>
+    <div class="meta" id="timestamp"></div>
+  </header>
+
+  <main class="wrap">
+    <section class="card hero">
+      <div class="hero-main">
+        <div class="eyebrow">
+          Final Beta
+          <button class="info-btn" data-tippy-content="最终 Beta：分层融合后的对冲比例。越高代表 ETH 需要更大仓位对冲 BTC。">i</button>
+        </div>
+        <div class="big-number" id="betaFinal">--</div>
+        <div class="hero-sub" id="betaFinalRaw">--</div>
+        <div class="hero-sub" id="example">--</div>
+        <div class="confidence">
+          <div class="confidence-label">
+            可信度
+            <button class="info-btn" data-tippy-content="可信度=ρ_final，按权重融合的相关系数，用于判断联动是否可靠。">i</button>
+          </div>
+          <div class="confidence-value" id="confidence">--</div>
+          <div class="confidence-formula" id="confidenceFormula">ρ_final = Σ(wᵢ·ρᵢ) / Σwᵢ</div>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div>
+          <div class="block-title">
+            融合权重
+            <button class="info-btn" data-tippy-content="每个时间窗口的 Beta 权重。权重越高，对 beta_final 影响越大。">i</button>
+          </div>
+          <div id="weightInfo" class="chip-row"></div>
+          <div class="weight-mode">
+            <div class="weight-mode-label">
+              权重模式
+              <button class="info-btn" id="weightModeInfo" data-tippy-content="动态权重：按相关性(ρ)和残差σ_ε自适应分配权重；EMA用于平滑beta_final。">i</button>
+            </div>
+            <div class="weight-mode-value" id="weightMode">--</div>
+          </div>
+        </div>
+        <div>
+          <div class="block-title">
+            配置 Beta
+            <button class="info-btn" data-tippy-content="每个窗口的 Beta、相关性与稳定性概览。">i</button>
+          </div>
+          <div id="betaBreakdown" class="line-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card full">
+      <div class="block-title">
+        OLS 关系式
+        <button class="info-btn" data-tippy-content="OLS 线性回归：r_btc = α + β·r_eth + ε，用于估计对冲比例与残差。">i</button>
+      </div>
+      <div id="olsFormula" class="line-list"></div>
+    </section>
+
+    <section class="card full">
+      <div class="block-title">
+        最新行情
+        <button class="info-btn" data-tippy-content="来自数据库的最新 BTC/ETH 价格与时间戳。">i</button>
+      </div>
+      <div class="ticker-row" id="latestPrices"></div>
+    </section>
+
+    <section class="card full">
+      <div class="grid-3" id="panels"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://unpkg.com/@popperjs/core@2/dist/umd/popper.min.js"></script>
+  <script src="https://unpkg.com/tippy.js@6/dist/tippy.umd.min.js"></script>
+  <script src="beta_v2.js"></script>
+</body>
+</html>
