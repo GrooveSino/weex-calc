@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """实时抓取 weex 的 BTCUSDT 和 ETHUSDT 数据并存储到 SQLite."""
 import asyncio
+import sys
 import signal
 import sqlite3
 import time
+import shutil
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,6 +18,10 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from src.sources.weex import WeexSource
 
 
@@ -27,11 +33,14 @@ TIMEZONE_CST = timezone(timedelta(hours=8))
 WEEX_WS_URL = "wss://ws-spot.weex.com/v2/ws/public"
 DEFAULT_SYMBOLS = ["BTCUSDT", "ETHUSDT"]
 DEFAULT_DB_PATH = "data/weex_ticks.db"
-DEFAULT_BATCH_SIZE = 100
-DEFAULT_FLUSH_INTERVAL = 5.0
+DEFAULT_BATCH_SIZE = 1
+DEFAULT_FLUSH_INTERVAL = 1.0
 DEFAULT_CLEANUP_INTERVAL = 3600.0
 DEFAULT_RETENTION_DAYS = 7
 RECENT_TICKS_SIZE = 15  # 显示最近的 N 条数据
+DEFAULT_BACKUP_DIR = Path("~/bak").expanduser()
+DEFAULT_BACKUP_INTERVAL = 12 * 3600
+DEFAULT_BACKUP_MAX_BYTES = 10 * 1024 * 1024 * 1024
 
 
 app = typer.Typer(help="Weex 实时数据采集系统")
@@ -58,6 +67,10 @@ class TickDatabase:
         self.total_cleaned = 0
         self.total_duplicates = 0  # 统计重复数据
         self.pending_count = 0
+        self._last_backup = time.monotonic()
+        self.backup_dir = DEFAULT_BACKUP_DIR
+        self.backup_interval = DEFAULT_BACKUP_INTERVAL
+        self.backup_max_bytes = DEFAULT_BACKUP_MAX_BYTES
 
     def _init_schema(self):
         """初始化数据库表结构."""
@@ -69,7 +82,7 @@ class TickDatabase:
                 symbol TEXT NOT NULL,
                 price REAL NOT NULL,
                 timestamp REAL NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                created_at TEXT NOT NULL,
                 UNIQUE(symbol, timestamp)
             )
             """
@@ -99,8 +112,13 @@ class TickDatabase:
         if (now - self._last_cleanup) >= DEFAULT_CLEANUP_INTERVAL:
             cleanup_result = self.cleanup_old_data()
 
-        if flush_result or cleanup_result:
-            return {'flush': flush_result, 'cleanup': cleanup_result}
+        backup_result = None
+        if (now - self._last_backup) >= self.backup_interval:
+            backup_result = self.backup_db()
+            self._last_backup = now
+
+        if flush_result or cleanup_result or backup_result:
+            return {'flush': flush_result, 'cleanup': cleanup_result, 'backup': backup_result}
         return None
 
     def flush(self) -> dict | None:
@@ -112,12 +130,13 @@ class TickDatabase:
 
         # 使用 INSERT OR IGNORE 来忽略重复数据
         # 这样新旧脚本同时运行时不会产生重复记录
+        created_at = datetime.now(tz=TIMEZONE_CST).isoformat(timespec="seconds")
         cursor = self._conn.executemany(
             """
-            INSERT OR IGNORE INTO ticks (symbol, price, timestamp)
-            VALUES (?, ?, ?)
+            INSERT OR IGNORE INTO ticks (symbol, price, timestamp, created_at)
+            VALUES (?, ?, ?, ?)
             """,
-            self._pending
+            [(symbol, price, timestamp, created_at) for symbol, price, timestamp in self._pending]
         )
 
         # 计算实际插入的行数
@@ -187,6 +206,29 @@ class TickDatabase:
         self.flush()
         self._conn.close()
 
+    def backup_db(self) -> dict | None:
+        """定期备份数据库到 bak 目录，并清理旧备份."""
+        try:
+            self.backup_dir.mkdir(parents=True, exist_ok=True)
+            backup_name = datetime.now(tz=timezone(timedelta(hours=-8))).strftime("%Y%m%d_%H%M%S") + ".db"
+            backup_path = self.backup_dir / backup_name
+            shutil.copy2(self.db_path, backup_path)
+            self._prune_backups()
+            return {"path": str(backup_path)}
+        except Exception as exc:
+            return {"error": str(exc)}
+
+    def _prune_backups(self) -> None:
+        backups = sorted(self.backup_dir.glob("*.db"), key=lambda p: p.stat().st_mtime)
+        total = sum(p.stat().st_size for p in backups)
+        while backups and total > self.backup_max_bytes:
+            oldest = backups.pop(0)
+            total -= oldest.stat().st_size
+            try:
+                oldest.unlink()
+            except Exception:
+                break
+
 
 class LiveDisplay:
     """管理实时显示界面."""
@@ -228,11 +270,15 @@ class LiveDisplay:
     def generate_header(self) -> Panel:
         """生成头部信息面板."""
         uptime = timedelta(seconds=int(time.time() - self.start_time))
+        days = uptime.days
+        hours, remainder = divmod(uptime.seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        uptime_str = f"{days}d:{hours:02d}h:{minutes:02d}m:{seconds:02d}s"
         avg_rate = self.get_avg_rate()
 
         info_text = Text()
         info_text.append("🚀 Weex 实时数据采集系统  ", style="bold cyan")
-        info_text.append(f"⏱️ {uptime}  ", style="cyan")
+        info_text.append(f"⏱️ {uptime_str}  ", style="cyan")
         info_text.append(f"📈 {avg_rate:.1f} ticks/秒\n", style="green")
         info_text.append(f"📡 {WEEX_WS_URL}\n", style="yellow")
         info_text.append(f"📊 监控: ", style="dim")
@@ -267,16 +313,24 @@ class LiveDisplay:
     def generate_stats_panel(self) -> Panel:
         """生成统计信息面板."""
         stats = self.db.get_stats()
+        uptime = timedelta(seconds=int(time.time() - self.start_time))
+        days = uptime.days
+        hours, remainder = divmod(uptime.seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        uptime_str = f"{days}d:{hours:02d}h:{minutes:02d}m:{seconds:02d}s"
 
         stats_text = Text()
         stats_text.append("📈 实时统计\n\n", style="bold yellow")
+
+        stats_text.append(f"运行时长: ", style="dim")
+        stats_text.append(f"{uptime_str}\n", style="cyan bold")
 
         # 运行统计 - 更紧凑的格式
         stats_text.append(f"本次接收: ", style="dim")
         stats_text.append(f"{self.tick_count:,}  ", style="cyan bold")
         stats_text.append(f"待写入: ", style="dim")
         stats_text.append(f"{self.db.pending_count}  ", style="yellow")
-        stats_text.append(f"已写入: ", style="dim")
+        stats_text.append(f"本次写入: ", style="dim")
         stats_text.append(f"{self.db.total_written:,}\n", style="green bold")
 
         stats_text.append(f"已清理: ", style="dim")
