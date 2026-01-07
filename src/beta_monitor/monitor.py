@@ -12,6 +12,7 @@ from rich.live import Live
 from .calculator import BetaCalculator
 from .display import MultiWindowDisplay
 from .config import TIMEZONE_CST, ALL_CONFIGS
+from .storage import ensure_results_table, insert_beta_result, prune_if_oversize
 
 console = Console()
 
@@ -26,6 +27,11 @@ async def monitor_beta(db_path: Path):
 
     # 创建显示
     display = MultiWindowDisplay(calculators, db_path)
+
+    # 初始化结果表
+    conn = sqlite3.connect(db_path)
+    ensure_results_table(conn)
+    conn.close()
 
     # 获取实时价格的辅助函数
     def get_latest_prices():
@@ -74,12 +80,40 @@ async def monitor_beta(db_path: Path):
                         # 计算beta
                         result = calculators[config.name].calculate_beta(config.window_hours)
                         result["updated_at"] = current_time
+                        result["updated_at_iso"] = datetime.fromtimestamp(current_time, tz=TIMEZONE_CST).isoformat(
+                            timespec="seconds"
+                        )
 
                         # 更新计数
                         display.update_counts[config.name] += 1
 
                         # 保存结果
                         display.results[config.name] = result
+
+                        # 写入数据库
+                        conn = sqlite3.connect(db_path)
+                        ensure_results_table(conn)
+                        insert_beta_result(
+                            conn,
+                            {
+                                "ts": current_time,
+                                "window_name": config.name,
+                                "window_hours": config.window_hours,
+                                "beta": result.get("beta"),
+                                "correlation": result.get("correlation"),
+                                "beta_ok": result.get("beta_ok"),
+                                "beta_stable": result.get("beta_stable"),
+                                "data_points": result.get("data_points"),
+                                "error": result.get("error"),
+                                "updated_at": result.get("updated_at"),
+                                "updated_at_iso": result.get("updated_at_iso"),
+                            },
+                        )
+                        conn.commit()
+                        conn.close()
+
+                        # 清理：超过 1GB 就逐步删除最旧记录
+                        prune_if_oversize(db_path, max_bytes=1_000_000_000)
 
                         # 记录更新时间
                         last_update_times[config.name] = current_time

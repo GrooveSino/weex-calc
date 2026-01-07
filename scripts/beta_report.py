@@ -5,8 +5,13 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 import sqlite3
+import sys
 
 import typer
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from rich.progress import Progress, BarColumn, TimeRemainingColumn, TextColumn
 from plotly.subplots import make_subplots
 import plotly.graph_objects as go

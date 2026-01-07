@@ -2,14 +2,13 @@
 """WebSocket server for beta data."""
 import asyncio
 import json
+import sqlite3
 import time
 from pathlib import Path
 
 import websockets
 
-from .calculator import BetaCalculator
-from .config import ALL_CONFIGS, TIMEZONE_CST
-from datetime import datetime
+from .storage import ensure_results_table, read_latest_results
 
 
 class AuthError(Exception):
@@ -25,34 +24,20 @@ def load_secret(secret_path: Path) -> str:
     return secret
 
 
-def build_payload(calculators: dict, end_ts: float) -> dict:
-    configs = []
-    for cfg in ALL_CONFIGS:
-        result = calculators[cfg.name].calculate_beta(cfg.window_hours, end_ts=end_ts)
-        updated_iso = datetime.fromtimestamp(end_ts, tz=TIMEZONE_CST).isoformat(timespec="seconds")
-        configs.append(
-            {
-                "name": cfg.name,
-                "emoji": cfg.emoji,
-                "window_hours": cfg.window_hours,
-                "refresh_interval": cfg.refresh_interval,
-                "beta": result.get("beta"),
-                "correlation": result.get("correlation"),
-                "beta_ok": result.get("beta_ok"),
-                "beta_stable": result.get("beta_stable"),
-                "data_points": result.get("data_points"),
-                "error": result.get("error"),
-                "updated_at": end_ts,
-                "updated_at_iso": updated_iso,
-            }
-        )
-    return {"ts": end_ts, "configs": configs}
+def build_payload(db_path: Path) -> dict:
+    conn = sqlite3.connect(db_path)
+    try:
+        ensure_results_table(conn)
+        configs = read_latest_results(conn)
+    finally:
+        conn.close()
+    now = time.time()
+    return {"ts": now, "configs": configs}
 
 
 async def serve_beta(db_path: Path, secret_path: Path, host: str, port: int, rate_hz: float) -> None:
     secret = load_secret(secret_path)
     min_interval = 1.0 / rate_hz if rate_hz > 0 else 0.0
-    calculators = {cfg.name: BetaCalculator(db_path) for cfg in ALL_CONFIGS}
 
     async def handler(ws):
         last_ts = 0.0
@@ -84,7 +69,7 @@ async def serve_beta(db_path: Path, secret_path: Path, host: str, port: int, rat
                 continue
 
             last_ts = now
-            response = build_payload(calculators, end_ts=now)
+            response = build_payload(db_path)
             await ws.send(json.dumps(response, ensure_ascii=False))
 
     async with websockets.serve(handler, host, port):

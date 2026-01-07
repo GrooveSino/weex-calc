@@ -3,6 +3,7 @@
 ## 目的
 
 通过 WebSocket 对外提供三组 Beta 与相关性数据（保守/平衡/激进），采用 32 位口令鉴权，按请求即时返回数据。
+服务端读取 `beta_monitor` 写入的 `beta_results` 表，不直接计算。
 
 ## 服务器端部署
 
@@ -50,6 +51,8 @@ python scripts/beta_ws_server.py run \
 - `--secret-path`：口令文件路径（默认 `keysecret`）
 - `--host` / `--port`：监听地址与端口
 - `--rate-hz`：每连接最大请求频率（默认 5Hz）
+
+注意：请先启动 `scripts/beta_monitor.py` 让其持续写入 `beta_results`，否则 WS 会返回 `no_data`。
 
 ### 3) 防火墙
 
@@ -213,6 +216,7 @@ websocat ws://103.231.13.190:9011 -1 <<< '{"auth":"<你的32位口令>"}'
   - `symbol`（BTCUSDT / ETHUSDT）
   - `timestamp`（UNIX 秒）
   - `price`（浮点）
+- 数据库 `beta_results` 表由 `beta_monitor` 自动创建并写入（WS 只读）。
 
 ## 限频策略
 
