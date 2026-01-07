@@ -21,7 +21,7 @@ class BetaCalculator:
         self.db_path = db_path
         self.history = []  # 保存最近几次的beta值
 
-    def get_data(self, window_hours: float):
+    def get_data(self, window_hours: float, end_ts: float | None = None):
         """从数据库获取指定时间窗口的数据"""
         if not self.db_path.exists():
             return None, None
@@ -30,25 +30,25 @@ class BetaCalculator:
         cursor = conn.cursor()
 
         # 计算时间窗口
-        now = time.time()
-        start_time = now - (window_hours * 3600)
+        end_time = end_ts if end_ts is not None else time.time()
+        start_time = end_time - (window_hours * 3600)
 
         # 获取 BTCUSDT 数据
         cursor.execute("""
             SELECT timestamp, price
             FROM ticks
-            WHERE symbol = 'BTCUSDT' AND timestamp >= ?
+            WHERE symbol = 'BTCUSDT' AND timestamp BETWEEN ? AND ?
             ORDER BY timestamp
-        """, (start_time,))
+        """, (start_time, end_time))
         btc_data = cursor.fetchall()
 
         # 获取 ETHUSDT 数据
         cursor.execute("""
             SELECT timestamp, price
             FROM ticks
-            WHERE symbol = 'ETHUSDT' AND timestamp >= ?
+            WHERE symbol = 'ETHUSDT' AND timestamp BETWEEN ? AND ?
             ORDER BY timestamp
-        """, (start_time,))
+        """, (start_time, end_time))
         eth_data = cursor.fetchall()
 
         conn.close()
@@ -132,10 +132,10 @@ class BetaCalculator:
             return None
         return np.log(prices[1:] / prices[:-1])
 
-    def calculate_beta(self, window_hours: float):
+    def calculate_beta(self, window_hours: float, end_ts: float | None = None):
         """计算 beta 及相关统计量"""
         # 获取数据
-        btc_data, eth_data = self.get_data(window_hours)
+        btc_data, eth_data = self.get_data(window_hours, end_ts=end_ts)
 
         if btc_data is None or eth_data is None:
             return {
