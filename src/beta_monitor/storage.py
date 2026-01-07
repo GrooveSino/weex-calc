@@ -27,6 +27,9 @@ def ensure_results_table(conn: sqlite3.Connection) -> None:
         """
     )
     conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uniq_beta_results_window_ts ON beta_results(window_name, ts)"
+    )
+    conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_beta_results_window_ts ON beta_results(window_name, ts)"
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_beta_results_ts ON beta_results(ts)")
@@ -35,7 +38,7 @@ def ensure_results_table(conn: sqlite3.Connection) -> None:
 def insert_beta_result(conn: sqlite3.Connection, record: dict) -> None:
     conn.execute(
         """
-        INSERT INTO beta_results (
+        INSERT OR REPLACE INTO beta_results (
             ts,
             window_name,
             window_hours,
