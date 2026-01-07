@@ -73,6 +73,7 @@ async def monitor_beta(db_path: Path):
 
                         # 计算beta
                         result = calculators[config.name].calculate_beta(config.window_hours)
+                        result["updated_at"] = current_time
 
                         # 更新计数
                         display.update_counts[config.name] += 1

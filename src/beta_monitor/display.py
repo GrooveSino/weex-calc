@@ -78,6 +78,11 @@ class MultiWindowDisplay:
         else:
             text.append(f"⏱️ 初始化...\n\n", style="yellow")
 
+        updated_at = result.get("updated_at") if result else None
+        if updated_at:
+            updated_str = datetime.fromtimestamp(updated_at, tz=TIMEZONE_CST).strftime("%Y-%m-%d %H:%M:%S")
+            text.append(f"刷新: {updated_str}\n\n", style="dim")
+
         if result and result.get('beta') is None:
             # 错误情况
             text.append(f"❌ {result.get('error', '未知错误')}\n", style="red")

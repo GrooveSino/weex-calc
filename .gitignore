@@ -28,6 +28,7 @@ out/
 .env.*.local
 .venv/
 .python-version
+keysecret
 
 # Testing
 coverage/
