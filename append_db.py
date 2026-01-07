@@ -5,7 +5,7 @@ import signal
 import sqlite3
 import time
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import typer
@@ -17,6 +17,10 @@ from rich.table import Table
 from rich.text import Text
 
 from src.sources.weex import WeexSource
+
+
+# 设置东八区时区
+TIMEZONE_CST = timezone(timedelta(hours=8))
 
 
 # 配置
@@ -198,11 +202,13 @@ class LiveDisplay:
 
     def add_tick(self, symbol: str, price: float, timestamp: float):
         """添加新的 tick."""
+        # 将UTC时间戳转换为东八区时间
+        dt = datetime.fromtimestamp(timestamp, tz=TIMEZONE_CST)
         self.recent_ticks.append({
             'symbol': symbol,
             'price': price,
             'timestamp': timestamp,
-            'time_str': datetime.fromtimestamp(timestamp).strftime("%H:%M:%S")
+            'time_str': dt.strftime("%H:%M:%S")
         })
         self.tick_count += 1
 
