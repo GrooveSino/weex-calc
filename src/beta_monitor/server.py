@@ -46,31 +46,50 @@ async def serve_beta(db_path: Path, secret_path: Path, host: str, port: int, rat
             try:
                 payload = json.loads(msg)
             except json.JSONDecodeError:
-                await ws.send(json.dumps({"error": "invalid_json"}))
+                if ws.closed:
+                    return
+                try:
+                    await ws.send(json.dumps({"error": "invalid_json"}))
+                except websockets.exceptions.ConnectionClosed:
+                    return
                 continue
 
             if not authed:
                 if payload.get("auth") != secret:
-                    await ws.send(json.dumps({"error": "unauthorized"}))
+                    if not ws.closed:
+                        try:
+                            await ws.send(json.dumps({"error": "unauthorized"}))
+                        except websockets.exceptions.ConnectionClosed:
+                            return
                     await ws.close()
                     return
                 authed = True
 
             now = time.time()
             if min_interval and (now - last_ts) < min_interval:
-                await ws.send(
-                    json.dumps(
-                        {
-                            "error": "rate_limited",
-                            "retry_after": round(min_interval - (now - last_ts), 3),
-                        }
+                if ws.closed:
+                    return
+                try:
+                    await ws.send(
+                        json.dumps(
+                            {
+                                "error": "rate_limited",
+                                "retry_after": round(min_interval - (now - last_ts), 3),
+                            }
+                        )
                     )
-                )
+                except websockets.exceptions.ConnectionClosed:
+                    return
                 continue
 
             last_ts = now
             response = build_payload(db_path)
-            await ws.send(json.dumps(response, ensure_ascii=False))
+            if ws.closed:
+                return
+            try:
+                await ws.send(json.dumps(response, ensure_ascii=False))
+            except websockets.exceptions.ConnectionClosed:
+                return
 
     async with websockets.serve(handler, host, port):
         await asyncio.Future()

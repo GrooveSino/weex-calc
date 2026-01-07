@@ -24,6 +24,7 @@ def _run(
     port: int = typer.Option(9011, "--port", help="Port to listen on"),
     rate_hz: float = typer.Option(5.0, "--rate-hz", help="Max request rate per connection"),
 ) -> None:
+    print(f"beta ws server: ws://{host}:{port} (db={db_path}, rate={rate_hz}Hz)")
     asyncio.run(serve_beta(db_path, secret_path, host, port, rate_hz))
 
 
