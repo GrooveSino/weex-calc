@@ -257,22 +257,58 @@ class BetaCalculator:
 class BetaDisplay:
     """Beta 显示界面"""
 
-    def __init__(self, calculator: BetaCalculator):
+    def __init__(self, calculator: BetaCalculator, window_hours: float, refresh_interval: int):
         self.calculator = calculator
+        self.window_hours = window_hours
+        self.refresh_interval = refresh_interval
         self.last_update = None
         self.update_count = 0
+        self.next_update_time = None
 
     def generate_header(self) -> Panel:
         """生成头部信息"""
         now = datetime.now(tz=TIMEZONE_CST)
+
         info_text = Text()
         info_text.append("📊 Beta 监控器\n\n", style="bold cyan")
+
+        # 第一行：时间和更新信息
         info_text.append(f"当前时间: ", style="dim")
-        info_text.append(f"{now.strftime('%Y-%m-%d %H:%M:%S')}\n", style="yellow")
-        info_text.append(f"数据库: ", style="dim")
-        info_text.append(f"{self.calculator.db_path}\n", style="green")
+        info_text.append(f"{now.strftime('%Y-%m-%d %H:%M:%S')}  ", style="yellow")
         info_text.append(f"更新次数: ", style="dim")
-        info_text.append(f"{self.update_count}", style="cyan")
+        info_text.append(f"{self.update_count}\n", style="cyan")
+
+        # 第二行：倒计时
+        if self.next_update_time:
+            remaining = max(0, int(self.next_update_time - time.time()))
+            info_text.append(f"⏱️  下次更新: ", style="dim")
+            if remaining > 0:
+                info_text.append(f"{remaining} 秒\n", style="green bold")
+            else:
+                info_text.append(f"计算中...\n", style="yellow bold")
+        else:
+            info_text.append(f"⏱️  下次更新: ", style="dim")
+            info_text.append(f"初始化中...\n", style="yellow")
+
+        # 第三行：算法参数
+        info_text.append(f"\n⚙️  算法参数:\n", style="bold magenta")
+        info_text.append(f"  滚动窗口: ", style="dim")
+        info_text.append(f"{self.window_hours}h  ", style="cyan")
+        info_text.append(f"刷新间隔: ", style="dim")
+        info_text.append(f"{self.refresh_interval}s  ", style="cyan")
+        info_text.append(f"重采样: ", style="dim")
+        info_text.append(f"{RESAMPLE_INTERVAL}s\n", style="cyan")
+
+        info_text.append(f"  时间容差: ", style="dim")
+        info_text.append(f"{MAX_FILL_GAP}s  ", style="cyan")
+        info_text.append(f"相关性阈值: ", style="dim")
+        info_text.append(f"{CORRELATION_THRESHOLD}  ", style="cyan")
+        info_text.append(f"Beta稳定性: ", style="dim")
+        info_text.append(f"{BETA_STABILITY_THRESHOLD*100:.0f}%\n", style="cyan")
+
+        # 第四行：数据库
+        info_text.append(f"\n💾 数据库: ", style="dim")
+        info_text.append(f"{self.calculator.db_path}", style="green")
 
         return Panel(info_text, title="[bold]系统信息[/bold]", border_style="blue")
 
@@ -396,7 +432,7 @@ class BetaDisplay:
         """生成完整布局"""
         layout = Layout()
         layout.split_column(
-            Layout(name="header", size=7),
+            Layout(name="header", size=12),
             Layout(name="body"),
         )
 
@@ -423,12 +459,35 @@ async def monitor_beta(
 ):
     """监控 beta"""
     calculator = BetaCalculator(db_path)
-    display = BetaDisplay(calculator)
+    display = BetaDisplay(calculator, window_hours, refresh_interval)
+
+    # 获取实时价格的辅助函数
+    def get_latest_prices():
+        """从数据库获取最新价格"""
+        if not db_path.exists():
+            return None, None
+
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT price FROM ticks WHERE symbol = 'BTCUSDT' ORDER BY timestamp DESC LIMIT 1")
+        btc_row = cursor.fetchone()
+        btc_price = btc_row[0] if btc_row else None
+
+        cursor.execute("SELECT price FROM ticks WHERE symbol = 'ETHUSDT' ORDER BY timestamp DESC LIMIT 1")
+        eth_row = cursor.fetchone()
+        eth_price = eth_row[0] if eth_row else None
+
+        conn.close()
+        return btc_price, eth_price
 
     with Live(display.generate_layout({'beta': None, 'error': '正在初始化...', 'data_points': 0}),
               console=console, refresh_per_second=1, screen=True) as live:
         try:
             while True:
+                # 设置下次更新时间
+                display.next_update_time = time.time() + refresh_interval
+
                 # 计算 beta
                 result = calculator.calculate_beta(window_hours)
 
@@ -439,8 +498,18 @@ async def monitor_beta(
                 # 更新显示
                 live.update(display.generate_layout(result))
 
-                # 等待下次更新
-                await asyncio.sleep(refresh_interval)
+                # 等待下次更新（期间每秒更新一次显示以刷新倒计时和实时价格）
+                for _ in range(refresh_interval):
+                    await asyncio.sleep(1)
+
+                    # 获取实时价格并更新到 result 中
+                    btc_price, eth_price = get_latest_prices()
+                    if btc_price and eth_price and result['beta'] is not None:
+                        result['btc_latest'] = btc_price
+                        result['eth_latest'] = eth_price
+
+                    # 刷新显示（主要是倒计时和价格）
+                    live.update(display.generate_layout(result))
 
         except KeyboardInterrupt:
             console.print("\n[yellow]监控已停止[/yellow]")
