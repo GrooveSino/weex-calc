@@ -42,7 +42,7 @@ chmod 600 keysecret
 默认监听 `0.0.0.0:9021`：
 
 ```bash
-python scripts/beta_v2_ws_server.py \
+python scripts/v2/beta_v2_ws_server.py \
   --db-path data/weex_ticks.db \
   --secret-path keysecret \
   --host 0.0.0.0 \
