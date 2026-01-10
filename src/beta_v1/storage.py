@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Storage helpers for beta results."""
+
 import sqlite3
 from pathlib import Path
-from typing import Iterable
 
 from .config import ALL_CONFIGS
 
@@ -59,7 +59,9 @@ def insert_beta_result(conn: sqlite3.Connection, record: dict) -> None:
             record.get("beta"),
             record.get("correlation"),
             int(record.get("beta_ok")) if record.get("beta_ok") is not None else None,
-            int(record.get("beta_stable")) if record.get("beta_stable") is not None else None,
+            int(record.get("beta_stable"))
+            if record.get("beta_stable") is not None
+            else None,
             record.get("data_points"),
             record.get("error"),
             record.get("updated_at"),

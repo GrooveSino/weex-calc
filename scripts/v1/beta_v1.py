@@ -8,14 +8,10 @@
 
 按 Ctrl+C 退出。
 """
+
 import asyncio
-import sys
 from pathlib import Path
 import typer
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from src.beta_v1 import monitor_beta, DEFAULT_DB_PATH
 
@@ -25,9 +21,7 @@ app = typer.Typer(help="多周期Beta监控器")
 @app.command()
 def main(
     db_path: Path = typer.Option(
-        DEFAULT_DB_PATH,
-        "--db-path", "-d",
-        help="SQLite 数据库文件路径"
+        DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite 数据库文件路径"
     ),
 ):
     """

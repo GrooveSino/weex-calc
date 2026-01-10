@@ -10,17 +10,17 @@ from .config import (
     CONSERVATIVE_CONFIG,
     BALANCED_CONFIG,
     AGGRESSIVE_CONFIG,
-    ALL_CONFIGS
+    ALL_CONFIGS,
 )
 
 __all__ = [
-    'BetaCalculator',
-    'MultiWindowDisplay',
-    'monitor_beta',
-    'TIMEZONE_CST',
-    'DEFAULT_DB_PATH',
-    'CONSERVATIVE_CONFIG',
-    'BALANCED_CONFIG',
-    'AGGRESSIVE_CONFIG',
-    'ALL_CONFIGS',
+    "BetaCalculator",
+    "MultiWindowDisplay",
+    "monitor_beta",
+    "TIMEZONE_CST",
+    "DEFAULT_DB_PATH",
+    "CONSERVATIVE_CONFIG",
+    "BALANCED_CONFIG",
+    "AGGRESSIVE_CONFIG",
+    "ALL_CONFIGS",
 ]

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Beta计算器"""
+
 import sqlite3
 import time
 from pathlib import Path
@@ -10,7 +11,7 @@ from .config import (
     MAX_FILL_GAP,
     RESAMPLE_INTERVAL,
     CORRELATION_THRESHOLD,
-    BETA_STABILITY_THRESHOLD
+    BETA_STABILITY_THRESHOLD,
 )
 
 
@@ -26,32 +27,45 @@ class BetaCalculator:
         if not self.db_path.exists():
             return None, None
 
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=0.2)
+            conn.execute("PRAGMA busy_timeout=200;")
+            cursor = conn.cursor()
+        except sqlite3.Error:
+            return None, None
 
         # 计算时间窗口
         end_time = end_ts if end_ts is not None else time.time()
         start_time = end_time - (window_hours * 3600)
 
         # 获取 BTCUSDT 数据
-        cursor.execute("""
-            SELECT timestamp, price
-            FROM ticks
-            WHERE symbol = 'BTCUSDT' AND timestamp BETWEEN ? AND ?
-            ORDER BY timestamp
-        """, (start_time, end_time))
-        btc_data = cursor.fetchall()
+        try:
+            cursor.execute(
+                """
+                SELECT timestamp, price
+                FROM ticks
+                WHERE symbol = 'BTCUSDT' AND timestamp BETWEEN ? AND ?
+                ORDER BY timestamp
+            """,
+                (start_time, end_time),
+            )
+            btc_data = cursor.fetchall()
 
-        # 获取 ETHUSDT 数据
-        cursor.execute("""
-            SELECT timestamp, price
-            FROM ticks
-            WHERE symbol = 'ETHUSDT' AND timestamp BETWEEN ? AND ?
-            ORDER BY timestamp
-        """, (start_time, end_time))
-        eth_data = cursor.fetchall()
-
-        conn.close()
+            # 获取 ETHUSDT 数据
+            cursor.execute(
+                """
+                SELECT timestamp, price
+                FROM ticks
+                WHERE symbol = 'ETHUSDT' AND timestamp BETWEEN ? AND ?
+                ORDER BY timestamp
+            """,
+                (start_time, end_time),
+            )
+            eth_data = cursor.fetchall()
+        except sqlite3.Error:
+            return None, None
+        finally:
+            conn.close()
 
         if not btc_data or not eth_data:
             return None, None
@@ -138,21 +152,13 @@ class BetaCalculator:
         btc_data, eth_data = self.get_data(window_hours, end_ts=end_ts)
 
         if btc_data is None or eth_data is None:
-            return {
-                'beta': None,
-                'error': '数据库中没有数据',
-                'data_points': 0
-            }
+            return {"beta": None, "error": "数据库中没有数据", "data_points": 0}
 
         # 对齐数据
         btc_prices, eth_prices = self.align_data(btc_data, eth_data)
 
         if btc_prices is None or eth_prices is None:
-            return {
-                'beta': None,
-                'error': '无法对齐数据',
-                'data_points': 0
-            }
+            return {"beta": None, "error": "无法对齐数据", "data_points": 0}
 
         data_points = len(btc_prices)
 
@@ -160,10 +166,10 @@ class BetaCalculator:
         min_points = int((MIN_DATA_MINUTES / 60) * (3600 / 60))  # 假设每分钟约1个数据点
         if data_points < min_points:
             return {
-                'beta': None,
-                'error': f'数据不足（需要至少{MIN_DATA_MINUTES}分钟数据）',
-                'data_points': data_points,
-                'min_points': min_points
+                "beta": None,
+                "error": f"数据不足（需要至少{MIN_DATA_MINUTES}分钟数据）",
+                "data_points": data_points,
+                "min_points": min_points,
             }
 
         # 计算对数收益率
@@ -171,11 +177,7 @@ class BetaCalculator:
         r_eth = self.calculate_log_returns(eth_prices)
 
         if r_btc is None or r_eth is None:
-            return {
-                'beta': None,
-                'error': '无法计算收益率',
-                'data_points': data_points
-            }
+            return {"beta": None, "error": "无法计算收益率", "data_points": data_points}
 
         # 计算统计量
         cov_matrix = np.cov(r_btc, r_eth)
@@ -187,10 +189,10 @@ class BetaCalculator:
         # 检查方差是否太小
         if var_eth < 1e-10:
             return {
-                'beta': None,
-                'error': 'ETH波动太小，beta不可靠',
-                'data_points': data_points,
-                'var_eth': var_eth
+                "beta": None,
+                "error": "ETH波动太小，beta不可靠",
+                "data_points": data_points,
+                "var_eth": var_eth,
             }
 
         # 计算 beta
@@ -215,22 +217,20 @@ class BetaCalculator:
 
         # 综合判断
         beta_ok = (
-            correlation >= CORRELATION_THRESHOLD and
-            beta_stable and
-            var_eth >= 1e-10
+            correlation >= CORRELATION_THRESHOLD and beta_stable and var_eth >= 1e-10
         )
 
         return {
-            'beta': beta,
-            'correlation': correlation,
-            'var_eth': var_eth,
-            'std_btc': std_btc,
-            'std_eth': std_eth,
-            'beta_std': beta_std,
-            'beta_stable': beta_stable,
-            'beta_ok': beta_ok,
-            'data_points': data_points,
-            'time_span_hours': window_hours,
-            'btc_latest': btc_prices[-1],
-            'eth_latest': eth_prices[-1]
+            "beta": beta,
+            "correlation": correlation,
+            "var_eth": var_eth,
+            "std_btc": std_btc,
+            "std_eth": std_eth,
+            "beta_std": beta_std,
+            "beta_stable": beta_stable,
+            "beta_ok": beta_ok,
+            "data_points": data_points,
+            "time_span_hours": window_hours,
+            "btc_latest": btc_prices[-1],
+            "eth_latest": eth_prices[-1],
         }

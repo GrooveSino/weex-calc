@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Generate a historical beta/correlation report using Plotly."""
+
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
 import sqlite3
-import sys
 
 import typer
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 from rich.progress import Progress, BarColumn, TimeRemainingColumn, TextColumn
 from plotly.subplots import make_subplots
 import plotly.graph_objects as go
@@ -67,11 +64,21 @@ def format_ts(ts: float) -> str:
 
 @app.command(help="Generate beta/correlation report (Plotly HTML).")
 def run(
-    db_path: Path = typer.Option(DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite DB path"),
-    output: Path = typer.Option(Path("outputs/beta_report.html"), "--output", "-o", help="Output HTML file"),
-    step_minutes: int = typer.Option(5, "--step-minutes", help="Sampling step in minutes"),
-    start: str | None = typer.Option(None, "--start", help="Start time (YYYY-mm-dd HH:MM:SS, CST)"),
-    end: str | None = typer.Option(None, "--end", help="End time (YYYY-mm-dd HH:MM:SS, CST)"),
+    db_path: Path = typer.Option(
+        DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite DB path"
+    ),
+    output: Path = typer.Option(
+        Path("outputs/beta_report.html"), "--output", "-o", help="Output HTML file"
+    ),
+    step_minutes: int = typer.Option(
+        5, "--step-minutes", help="Sampling step in minutes"
+    ),
+    start: str | None = typer.Option(
+        None, "--start", help="Start time (YYYY-mm-dd HH:MM:SS, CST)"
+    ),
+    end: str | None = typer.Option(
+        None, "--end", help="End time (YYYY-mm-dd HH:MM:SS, CST)"
+    ),
 ) -> None:
     db_range = get_db_range(db_path)
     if not db_range:
@@ -79,11 +86,19 @@ def run(
 
     db_start, db_end = db_range
     if start:
-        start_ts = datetime.strptime(start, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TIMEZONE_CST).timestamp()
+        start_ts = (
+            datetime.strptime(start, "%Y-%m-%d %H:%M:%S")
+            .replace(tzinfo=TIMEZONE_CST)
+            .timestamp()
+        )
     else:
         start_ts = db_start
     if end:
-        end_ts = datetime.strptime(end, "%Y-%m-%d %H:%M:%S").replace(tzinfo=TIMEZONE_CST).timestamp()
+        end_ts = (
+            datetime.strptime(end, "%Y-%m-%d %H:%M:%S")
+            .replace(tzinfo=TIMEZONE_CST)
+            .timestamp()
+        )
     else:
         end_ts = db_end
 

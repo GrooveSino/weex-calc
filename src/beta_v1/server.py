@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """WebSocket server for beta data."""
+
 import asyncio
 import json
 import sqlite3
@@ -36,7 +37,9 @@ def build_payload(db_path: Path) -> dict:
     return {"ts": now, "configs": configs}
 
 
-async def serve_beta(db_path: Path, secret_path: Path, host: str, port: int, rate_hz: float) -> None:
+async def serve_beta(
+    db_path: Path, secret_path: Path, host: str, port: int, rate_hz: float
+) -> None:
     secret = load_secret(secret_path)
     min_interval = 1.0 / rate_hz if rate_hz > 0 else 0.0
     cache = {"payload": None, "ts": 0.0}

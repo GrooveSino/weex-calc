@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Beta监控主逻辑"""
+
 import asyncio
 import sqlite3
 import time
@@ -42,11 +43,15 @@ async def monitor_beta(db_path: Path):
         conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
 
-        cursor.execute("SELECT price FROM ticks WHERE symbol = 'BTCUSDT' ORDER BY timestamp DESC LIMIT 1")
+        cursor.execute(
+            "SELECT price FROM ticks WHERE symbol = 'BTCUSDT' ORDER BY timestamp DESC LIMIT 1"
+        )
         btc_row = cursor.fetchone()
         btc_price = btc_row[0] if btc_row else None
 
-        cursor.execute("SELECT price FROM ticks WHERE symbol = 'ETHUSDT' ORDER BY timestamp DESC LIMIT 1")
+        cursor.execute(
+            "SELECT price FROM ticks WHERE symbol = 'ETHUSDT' ORDER BY timestamp DESC LIMIT 1"
+        )
         eth_row = cursor.fetchone()
         eth_price = eth_row[0] if eth_row else None
 
@@ -59,12 +64,14 @@ async def monitor_beta(db_path: Path):
     # 初始化显示
     for config in ALL_CONFIGS:
         display.results[config.name] = {
-            'beta': None,
-            'error': '正在初始化...',
-            'data_points': 0
+            "beta": None,
+            "error": "正在初始化...",
+            "data_points": 0,
         }
 
-    with Live(display.generate_layout(), console=console, refresh_per_second=2, screen=True) as live:
+    with Live(
+        display.generate_layout(), console=console, refresh_per_second=2, screen=True
+    ) as live:
         try:
             while True:
                 current_time = time.time()
@@ -75,14 +82,18 @@ async def monitor_beta(db_path: Path):
 
                     if time_since_last >= config.refresh_interval:
                         # 设置下次更新时间
-                        display.next_update_times[config.name] = current_time + config.refresh_interval
+                        display.next_update_times[config.name] = (
+                            current_time + config.refresh_interval
+                        )
 
                         # 计算beta
-                        result = calculators[config.name].calculate_beta(config.window_hours)
-                        result["updated_at"] = current_time
-                        result["updated_at_iso"] = datetime.fromtimestamp(current_time, tz=TIMEZONE_CST).isoformat(
-                            timespec="seconds"
+                        result = calculators[config.name].calculate_beta(
+                            config.window_hours
                         )
+                        result["updated_at"] = current_time
+                        result["updated_at_iso"] = datetime.fromtimestamp(
+                            current_time, tz=TIMEZONE_CST
+                        ).isoformat(timespec="seconds")
 
                         # 更新计数
                         display.update_counts[config.name] += 1
@@ -124,9 +135,9 @@ async def monitor_beta(db_path: Path):
                 if btc_price and eth_price:
                     for config in ALL_CONFIGS:
                         result = display.results.get(config.name)
-                        if result and result.get('beta') is not None:
-                            result['btc_latest'] = btc_price
-                            result['eth_latest'] = eth_price
+                        if result and result.get("beta") is not None:
+                            result["btc_latest"] = btc_price
+                            result["eth_latest"] = eth_price
 
                 # 刷新显示
                 live.update(display.generate_layout())

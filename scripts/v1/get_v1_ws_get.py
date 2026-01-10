@@ -76,12 +76,15 @@ def build_layout(header: Text, body) -> Table:
     layout.add_row(body)
     return layout
 
+
 async def poll_forever():
     uri = "ws://103.231.13.190:9011"
     request_no = 0
     last_ts = None
     async with websockets.connect(uri) as ws:
-        with Live(console=console, refresh_per_second=10, screen=False, transient=False) as live:
+        with Live(
+            console=console, refresh_per_second=10, screen=False, transient=False
+        ) as live:
             while True:
                 request_no += 1
                 now = time.time()
@@ -93,23 +96,31 @@ async def poll_forever():
                     payload = json.loads(resp)
                 except json.JSONDecodeError:
                     delta_text = "" if delta is None else f"  间隔: {delta:.3f}s"
-                    header = Text(f"第 {request_no} 次请求  状态: invalid{delta_text}", style="red")
+                    header = Text(
+                        f"第 {request_no} 次请求  状态: invalid{delta_text}",
+                        style="red",
+                    )
                     body = Text(f"原始响应: {resp}")
                     live.update(build_layout(header, body))
                 else:
                     status = "ok" if is_valid_response(payload) else "invalid"
                     header = Text(f"第 {request_no} 次请求", style="bold cyan")
-                    header.append(f"  状态: {status}", style="green" if status == "ok" else "red")
+                    header.append(
+                        f"  状态: {status}", style="green" if status == "ok" else "red"
+                    )
                     if delta is not None:
                         header.append(f"  间隔: {delta:.3f}s", style="dim")
                     if status == "invalid":
                         if payload.get("error"):
-                            header.append(f"  原因: {payload.get('error')}", style="red")
+                            header.append(
+                                f"  原因: {payload.get('error')}", style="red"
+                            )
                         live.update(build_layout(header, Text("")))
                     else:
                         table = render_payload(payload, request_ts=now)
                         live.update(build_layout(header, table))
                 await asyncio.sleep(0.2)
+
 
 try:
     asyncio.run(poll_forever())

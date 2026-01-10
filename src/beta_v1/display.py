@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Beta显示界面"""
+
 import time
 import sqlite3
 from datetime import datetime, timedelta
 from rich.layout import Layout
 from rich.panel import Panel
 from rich.text import Text
-from rich.table import Table
 
 from .config import (
     TIMEZONE_CST,
@@ -14,7 +14,7 @@ from .config import (
     BETA_STABILITY_THRESHOLD,
     RESAMPLE_INTERVAL,
     MAX_FILL_GAP,
-    ALL_CONFIGS
+    ALL_CONFIGS,
 )
 
 
@@ -62,24 +62,26 @@ class MultiWindowDisplay:
         info_text.append("📊 多周期Beta监控器\n\n", style="bold cyan")
 
         # 第一行：时间和数据库
-        info_text.append(f"当前时间: ", style="dim")
+        info_text.append("当前时间: ", style="dim")
         info_text.append(f"{now.strftime('%Y-%m-%d %H:%M:%S')}\n", style="yellow")
-        info_text.append(f"💾 数据库: ", style="dim")
+        info_text.append("💾 数据库: ", style="dim")
         info_text.append(f"{self.db_path}\n\n", style="green")
 
-        info_text.append(f"⏱️ 运行时长: ", style="dim")
+        info_text.append("⏱️ 运行时长: ", style="dim")
         info_text.append(f"{uptime_str}  ", style="cyan")
-        info_text.append(f"📥 本次写入: ", style="dim")
+        info_text.append("📥 本次写入: ", style="dim")
         info_text.append(f"{self.session_written}  ", style="green")
-        info_text.append(f"🧾 总记录: ", style="dim")
+        info_text.append("🧾 总记录: ", style="dim")
         info_text.append(f"{total_rows}\n\n", style="magenta")
 
         # 算法参数
-        info_text.append(f"⚙️  算法参数: ", style="bold magenta")
+        info_text.append("⚙️  算法参数: ", style="bold magenta")
         info_text.append(f"重采样={RESAMPLE_INTERVAL}s  ", style="cyan")
         info_text.append(f"时间容差={MAX_FILL_GAP}s  ", style="cyan")
         info_text.append(f"相关性阈值={CORRELATION_THRESHOLD}  ", style="cyan")
-        info_text.append(f"Beta稳定性={BETA_STABILITY_THRESHOLD*100:.0f}%", style="cyan")
+        info_text.append(
+            f"Beta稳定性={BETA_STABILITY_THRESHOLD * 100:.0f}%", style="cyan"
+        )
 
         return Panel(info_text, title="[bold]系统信息[/bold]", border_style="blue")
 
@@ -91,7 +93,7 @@ class MultiWindowDisplay:
         update_count = self.update_counts.get(config.name, 0)
         next_update = self.next_update_times.get(config.name)
 
-        text.append(f"更新: ", style="dim")
+        text.append("更新: ", style="dim")
         text.append(f"{update_count}次  ", style="cyan")
 
         if next_update:
@@ -99,59 +101,67 @@ class MultiWindowDisplay:
             if remaining > 0:
                 text.append(f"⏱️ {remaining}s\n\n", style="green")
             else:
-                text.append(f"⏱️ 计算中...\n\n", style="yellow")
+                text.append("⏱️ 计算中...\n\n", style="yellow")
         else:
-            text.append(f"⏱️ 初始化...\n\n", style="yellow")
+            text.append("⏱️ 初始化...\n\n", style="yellow")
 
         updated_at = result.get("updated_at") if result else None
         if updated_at:
-            updated_str = datetime.fromtimestamp(updated_at, tz=TIMEZONE_CST).strftime("%Y-%m-%d %H:%M:%S")
+            updated_str = datetime.fromtimestamp(updated_at, tz=TIMEZONE_CST).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
             text.append(f"刷新: {updated_str}\n\n", style="dim")
 
-        if result and result.get('beta') is None:
+        if result and result.get("beta") is None:
             # 错误情况
             text.append(f"❌ {result.get('error', '未知错误')}\n", style="red")
             text.append(f"数据点: {result.get('data_points', 0)}\n", style="dim")
         elif result:
             # 成功计算
-            beta = result['beta']
+            beta = result["beta"]
 
             # Beta值
-            text.append(f"β = ", style="dim")
+            text.append("β = ", style="dim")
             text.append(f"{beta:.4f}\n\n", style="cyan bold")
 
             # 相关性
-            text.append(f"相关性: ", style="dim")
-            corr_color = "green" if result['correlation'] >= CORRELATION_THRESHOLD else "red"
+            text.append("相关性: ", style="dim")
+            corr_color = (
+                "green" if result["correlation"] >= CORRELATION_THRESHOLD else "red"
+            )
             text.append(f"{result['correlation']:.3f}\n", style=f"{corr_color} bold")
 
             # 稳定性
-            text.append(f"稳定性: ", style="dim")
+            text.append("稳定性: ", style="dim")
             if len(self.calculators[config.name].history) >= 3:
-                stable_color = "green" if result['beta_stable'] else "red"
-                stable_text = "✓ 稳定" if result['beta_stable'] else "✗ 波动"
+                stable_color = "green" if result["beta_stable"] else "red"
+                stable_text = "✓ 稳定" if result["beta_stable"] else "✗ 波动"
                 text.append(f"{stable_text}", style=f"{stable_color} bold")
-                beta_std = result.get('beta_std', 0)
+                beta_std = result.get("beta_std", 0)
                 text.append(f"  σ={beta_std:.4f}\n", style="dim")
             else:
                 text.append("等待数据\n", style="yellow")
 
             # 波动率
-            text.append(f"波动率: ", style="dim")
-            text.append(f"BTC {result['std_btc']*100:.7f}%  ", style="cyan")
-            text.append(f"ETH {result['std_eth']*100:.7f}%\n\n", style="cyan")
+            text.append("波动率: ", style="dim")
+            text.append(f"BTC {result['std_btc'] * 100:.7f}%  ", style="cyan")
+            text.append(f"ETH {result['std_eth'] * 100:.7f}%\n\n", style="cyan")
 
             # 综合判断
-            text.append(f"判断: ", style="dim")
-            ok_color = "green" if result['beta_ok'] else "red"
-            ok_text = "✅ 可交易" if result['beta_ok'] else "❌ 不建议"
+            text.append("判断: ", style="dim")
+            ok_color = "green" if result["beta_ok"] else "red"
+            ok_text = "✅ 可交易" if result["beta_ok"] else "❌ 不建议"
             text.append(f"{ok_text}\n\n", style=f"{ok_color} bold")
 
             # 数据信息
             text.append(f"数据: {result['data_points']}点", style="dim")
 
-        border_color = "green" if (result and result.get('beta_ok')) else "red"
-        return Panel(text, title=f"[bold]{config.emoji} {config.name}[/bold]", border_style=border_color)
+        border_color = "green" if (result and result.get("beta_ok")) else "red"
+        return Panel(
+            text,
+            title=f"[bold]{config.emoji} {config.name}[/bold]",
+            border_style=border_color,
+        )
 
     def generate_footer(self) -> Panel:
         """生成底部对冲配置（基于平衡窗口）"""
@@ -162,30 +172,30 @@ class MultiWindowDisplay:
         # 使用平衡窗口的结果
         balanced_result = self.results.get("平衡")
 
-        if balanced_result and balanced_result.get('beta') is not None:
-            beta = balanced_result['beta']
-            btc_price = balanced_result.get('btc_latest', 0)
-            eth_price = balanced_result.get('eth_latest', 0)
+        if balanced_result and balanced_result.get("beta") is not None:
+            beta = balanced_result["beta"]
+            btc_price = balanced_result.get("btc_latest", 0)
+            eth_price = balanced_result.get("eth_latest", 0)
 
             # 当前价格
-            text.append(f"当前价格:  ", style="yellow bold")
+            text.append("当前价格:  ", style="yellow bold")
             text.append(f"BTC ${btc_price:,.2f}  ", style="cyan")
             text.append(f"ETH ${eth_price:,.2f}\n\n", style="cyan")
 
             # 场景1：ETH为盈利腿
-            text.append(f"【场景1】ETH 为盈利腿:\n", style="cyan bold")
-            text.append(f"  做多 ETH: $1,000,000\n", style="green")
-            text.append(f"  做空 BTC: ${1_000_000/beta:,.0f}\n", style="red")
-            text.append(f"  比例: 1 : {1/beta:.4f}\n\n", style="dim")
+            text.append("【场景1】ETH 为盈利腿:\n", style="cyan bold")
+            text.append("  做多 ETH: $1,000,000\n", style="green")
+            text.append(f"  做空 BTC: ${1_000_000 / beta:,.0f}\n", style="red")
+            text.append(f"  比例: 1 : {1 / beta:.4f}\n\n", style="dim")
 
             # 场景2：BTC为盈利腿
-            text.append(f"【场景2】BTC 为盈利腿:\n", style="cyan bold")
-            text.append(f"  做多 BTC: $1,000,000\n", style="green")
-            text.append(f"  做空 ETH: ${1_000_000*beta:,.0f}\n", style="red")
+            text.append("【场景2】BTC 为盈利腿:\n", style="cyan bold")
+            text.append("  做多 BTC: $1,000,000\n", style="green")
+            text.append(f"  做空 ETH: ${1_000_000 * beta:,.0f}\n", style="red")
             text.append(f"  比例: 1 : {beta:.4f}\n\n", style="dim")
 
             # Beta含义说明
-            text.append(f"含义说明:\n", style="yellow bold")
+            text.append("含义说明:\n", style="yellow bold")
             if beta > 1:
                 text.append(f"  ETH涨1% → BTC预期涨{beta:.2f}%", style="dim")
             else:
@@ -201,7 +211,7 @@ class MultiWindowDisplay:
         layout.split_column(
             Layout(name="header", size=10, minimum_size=10),
             Layout(name="body", ratio=2, minimum_size=14),
-            Layout(name="footer", ratio=1, minimum_size=16)
+            Layout(name="footer", ratio=1, minimum_size=16),
         )
 
         # 头部
@@ -209,9 +219,7 @@ class MultiWindowDisplay:
 
         # 主体：三栏布局
         body_layout = Layout()
-        body_layout.split_row(
-            *[Layout(name=config.name) for config in ALL_CONFIGS]
-        )
+        body_layout.split_row(*[Layout(name=config.name) for config in ALL_CONFIGS])
 
         # 更新每一栏
         for config in ALL_CONFIGS:
