@@ -1,19 +1,23 @@
 """Weight blending for beta v2."""
+
 from src.beta_v1.config import ALL_CONFIGS
 from src.beta_v2.config import BetaV2Config
-from src.beta_v2.models import WindowResult
+from src.beta_v2.core.models import WindowResult
 
 
 class BetaBlender:
     def __init__(self, config: BetaV2Config) -> None:
         self._config = config
 
-    def blend(self, results: dict[str, WindowResult]) -> tuple[float | None, str, float | None]:
+    def blend(
+        self, results: dict[str, WindowResult]
+    ) -> tuple[float | None, str, float | None, float | None]:
         weights = self._calculate_weights(results)
         info = self._weight_info(results, weights)
         beta_final = self._weighted_average(results, weights, field="beta")
         final_corr = self._weighted_average(results, weights, field="correlation")
-        return beta_final, info, final_corr
+        sigma_final = self._weighted_average(results, weights, field="residual_std")
+        return beta_final, info, final_corr, sigma_final
 
     def _calculate_weights(self, results: dict[str, WindowResult]) -> dict[str, float]:
         if self._config.weight_mode == "dynamic":
@@ -42,13 +46,19 @@ class BetaBlender:
             weights[cfg.name] = weight
         return weights
 
-    def _weight_info(self, results: dict[str, WindowResult], weights: dict[str, float]) -> str:
+    def _weight_info(
+        self, results: dict[str, WindowResult], weights: dict[str, float]
+    ) -> str:
         parts = []
         total = sum(weights.values())
         for cfg in ALL_CONFIGS:
             result = results.get(cfg.name)
             weight = weights.get(cfg.name, 0.0)
-            display_weight = weight / total if (self._config.weight_mode == "dynamic" and total > 0) else weight
+            display_weight = (
+                weight / total
+                if (self._config.weight_mode == "dynamic" and total > 0)
+                else weight
+            )
             beta = result.metrics.beta if result and result.metrics else None
             label = f"{cfg.window_hours}h"
             if beta is None:

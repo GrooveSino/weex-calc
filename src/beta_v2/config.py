@@ -1,11 +1,12 @@
 """Beta v2 configuration."""
+
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class BetaV2Config:
     # 可信度阈值：相关性低于该值时代表联动不可靠
-    correlation_threshold: float = 0.6
+    correlation_threshold: float = 0.65
     # 稳定性阈值：最近几次 beta 的相对波动率超过该值则判定不稳定
     stability_threshold: float = 0.2
     # 分窗口稳定性阈值（相对波动率）：覆盖时使用该值优先
@@ -40,4 +41,3 @@ class BetaV2Config:
 
 
 DEFAULT_CONFIG = BetaV2Config()
-  

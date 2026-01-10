@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """Report beta_v2 stability values to help choose a threshold."""
+
 import argparse
 import sqlite3
-import sys
 from pathlib import Path
 from typing import Iterable
-
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from src.beta_v1.config import DEFAULT_DB_PATH
 
@@ -34,8 +30,12 @@ def summarize(name: str, values: list[float]) -> None:
         print(f"{name}: no data")
         return
     print(f"{name}: count={len(values)}")
-    print(f"  min={min(values):.6f}  median={percentile(values, 0.5):.6f}  p75={percentile(values, 0.75):.6f}")
-    print(f"  p90={percentile(values, 0.9):.6f}  p95={percentile(values, 0.95):.6f}  max={max(values):.6f}")
+    print(
+        f"  min={min(values):.6f}  median={percentile(values, 0.5):.6f}  p75={percentile(values, 0.75):.6f}"
+    )
+    print(
+        f"  p90={percentile(values, 0.9):.6f}  p95={percentile(values, 0.95):.6f}  max={max(values):.6f}"
+    )
 
 
 def fetch_rows(conn: sqlite3.Connection) -> Iterable[tuple]:

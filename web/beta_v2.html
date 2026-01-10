@@ -36,11 +36,15 @@
         <div class="hero-sub" id="orderNote">--</div>
         <div class="confidence">
           <div class="confidence-label">
-            可信度
-            <button class="info-btn" data-tippy-content="可信度=ρ_final，按权重融合的相关系数，用于判断联动是否可靠。">i</button>
+            相关性
+            <button class="info-btn" data-tippy-content="相关性=ρ_final，按权重融合的相关系数，用于判断联动是否可靠。">i</button>
           </div>
           <div class="confidence-value" id="confidence">--</div>
           <div class="confidence-formula" id="confidenceFormula">ρ_final = Σ(wᵢ·ρᵢ) / Σwᵢ</div>
+          <div class="sigma-row">
+            <span class="sigma-label">σ_final</span>
+            <span class="sigma-value" id="sigmaFinal">--</span>
+          </div>
         </div>
       </div>
       <div class="hero-side">
@@ -49,7 +53,7 @@
             融合权重
             <button class="info-btn" data-tippy-content="每个时间窗口的 Beta 权重。权重越高，对 beta_final 影响越大。">i</button>
           </div>
-          <div id="weightInfo" class="chip-row"></div>
+          <div id="weightInfo" class="weight-grid"></div>
           <div class="weight-mode">
             <div class="weight-mode-label">
               权重模式

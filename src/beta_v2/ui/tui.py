@@ -1,4 +1,5 @@
 """TUI layout for beta v2."""
+
 from datetime import datetime
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from rich.text import Text
 
 from src.beta_v1.config import ALL_CONFIGS, TIMEZONE_CST
 from src.beta_v2.config import DEFAULT_CONFIG
-from src.beta_v2.models import WindowResult
+from src.beta_v2.core.models import WindowResult
 
 console = Console()
 
@@ -21,10 +22,12 @@ def build_layout(
     weight_info: str,
     db_path: Path,
     web_url: str,
+    latest_prices: dict | None = None,
+    error_message: str | None = None,
 ) -> Layout:
     layout = Layout()
     layout.split_column(
-        Layout(name="header", size=6),
+        Layout(name="header"),
         Layout(name="body", ratio=1),
         Layout(name="footer", size=20),
     )
@@ -35,7 +38,31 @@ def build_layout(
     header.append(f"时间: {now}\n", style="yellow")
     header.append(f"DB: {db_path}\n", style="green")
     header.append(f"Web: {web_url}\n", style="cyan")
+    if latest_prices:
+        btc = latest_prices.get("btc") or {}
+        eth = latest_prices.get("eth") or {}
+        btc_price = btc.get("price")
+        btc_ts = btc.get("ts")
+        eth_price = eth.get("price")
+        eth_ts = eth.get("ts")
+        btc_time = (
+            datetime.fromtimestamp(btc_ts, tz=TIMEZONE_CST).strftime("%H:%M:%S")
+            if btc_ts
+            else "--"
+        )
+        eth_time = (
+            datetime.fromtimestamp(eth_ts, tz=TIMEZONE_CST).strftime("%H:%M:%S")
+            if eth_ts
+            else "--"
+        )
+        header.append(
+            f"行情: BTC {btc_price if btc_price is not None else '--'} @ {btc_time} | "
+            f"ETH {eth_price if eth_price is not None else '--'} @ {eth_time}\n",
+            style="bold green",
+        )
     header.append("公式: beta = Cov(r_btc, r_eth) / Var(r_eth)", style="dim")
+    if error_message:
+        header.append(f"\n异常: {error_message}", style="bold red")
     layout["header"].update(Panel(header, border_style="blue"))
 
     table = Table(title="窗口 Beta 明细", show_header=True, header_style="bold magenta")

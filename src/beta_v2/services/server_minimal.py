@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""WebSocket server for beta v2 data."""
+"""Minimal WebSocket server for beta v2 data."""
+
 import asyncio
 import json
 import sqlite3
@@ -8,20 +9,8 @@ from pathlib import Path
 
 import websockets
 
-from .storage import ensure_beta_v2_table, read_latest_summary, read_latest_windows
-
-
-class AuthError(Exception):
-    pass
-
-
-def load_secret(secret_path: Path) -> str:
-    if not secret_path.exists():
-        raise AuthError(f"secret file not found: {secret_path}")
-    secret = secret_path.read_text(encoding="utf-8").strip()
-    if len(secret) < 32:
-        raise AuthError("secret must be at least 32 characters")
-    return secret
+from src.beta_v2.services.server import load_secrets
+from src.beta_v2.data.storage import ensure_beta_v2_table, read_latest_minimal
 
 
 def build_payload(db_path: Path) -> dict:
@@ -29,23 +18,18 @@ def build_payload(db_path: Path) -> dict:
     try:
         conn.execute("PRAGMA busy_timeout=2000;")
         ensure_beta_v2_table(conn)
-        summary = read_latest_summary(conn)
-        windows = read_latest_windows(conn)
+        summary = read_latest_minimal(conn)
     finally:
         conn.close()
-    now = time.time()
-    payload = {
-        "ts": now,
-        "summary": summary,
-        "configs": windows,
-    }
-    return payload
+    return {"ts": time.time(), "summary": summary}
 
 
-async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, rate_hz: float) -> None:
-    secret = load_secret(secret_path)
+async def serve_beta_v2_minimal(
+    db_path: Path, secret_path: Path, host: str, port: int, rate_hz: float
+) -> None:
+    secrets = load_secrets(secret_path)
     min_interval = 1.0 / rate_hz if rate_hz > 0 else 0.0
-    cache = {"payload": None, "ts": 0.0}
+    cache = {"payload": None}
     cache_lock = asyncio.Lock()
     cache_ready = asyncio.Event()
 
@@ -54,12 +38,11 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
             try:
                 payload = build_payload(db_path)
             except Exception as exc:
-                print(f"[beta-v2-ws] cache refresh error: {exc}")
+                print(f"[beta-v2-ws-min] cache refresh error: {exc}")
                 await asyncio.sleep(0.2)
                 continue
             async with cache_lock:
                 cache["payload"] = payload
-                cache["ts"] = time.time()
                 cache_ready.set()
             await asyncio.sleep(0.2)
 
@@ -68,22 +51,19 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
         authed = False
         peer = getattr(ws, "remote_address", None)
         peer_text = f"{peer[0]}:{peer[1]}" if peer else "unknown"
-        print(f"[beta-v2-ws] connected: {peer_text}")
+        print(f"[beta-v2-ws-min] connected: {peer_text}")
         async for msg in ws:
-            print(f"[beta-v2-ws] request: {peer_text}")
             try:
                 payload = json.loads(msg)
             except json.JSONDecodeError:
                 try:
                     await ws.send(json.dumps({"error": "invalid_json"}))
-                    print(f"[beta-v2-ws] invalid_json: {peer_text}")
                 except websockets.exceptions.ConnectionClosed:
                     return
                 continue
 
             if not authed:
-                if payload.get("auth") != secret:
-                    print(f"[beta-v2-ws] unauthorized: {peer_text}")
+                if payload.get("auth") not in secrets:
                     try:
                         await ws.send(json.dumps({"error": "unauthorized"}))
                     except websockets.exceptions.ConnectionClosed:
@@ -91,7 +71,7 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
                     await ws.close()
                     return
                 authed = True
-                print(f"[beta-v2-ws] authed: {peer_text}")
+                print(f"[beta-v2-ws-min] authed: {peer_text}")
 
             now = time.time()
             if min_interval and (now - last_ts) < min_interval:
@@ -104,7 +84,6 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
                             }
                         )
                     )
-                    print(f"[beta-v2-ws] rate_limited: {peer_text}")
                 except websockets.exceptions.ConnectionClosed:
                     return
                 continue
@@ -120,8 +99,7 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
             if response is None:
                 try:
                     response = build_payload(db_path)
-                except Exception as exc:
-                    print(f"[beta-v2-ws] build_payload error for {peer_text}: {exc}")
+                except Exception:
                     try:
                         await ws.send(json.dumps({"error": "server_error"}))
                     except websockets.exceptions.ConnectionClosed:
@@ -129,7 +107,7 @@ async def serve_beta_v2(db_path: Path, secret_path: Path, host: str, port: int, 
                     continue
             try:
                 await ws.send(json.dumps(response, ensure_ascii=False))
-                print(f"[beta-v2-ws] sent payload to {peer_text}")
+                print(f"[beta-v2-ws-min] sent payload to {peer_text}")
             except websockets.exceptions.ConnectionClosed:
                 return
 

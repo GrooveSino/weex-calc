@@ -1,4 +1,5 @@
 """EMA smoothing."""
+
 from typing import Optional
 
 

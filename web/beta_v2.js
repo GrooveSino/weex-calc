@@ -10,6 +10,7 @@ const panelsEl = document.getElementById('panels');
 const breakdownEl = document.getElementById('betaBreakdown');
 const confidenceEl = document.getElementById('confidence');
 const confidenceFormulaEl = document.getElementById('confidenceFormula');
+const sigmaFinalEl = document.getElementById('sigmaFinal');
 const latestPricesEl = document.getElementById('latestPrices');
 const weightModeEl = document.getElementById('weightMode');
 const weightModeInfoEl = document.getElementById('weightModeInfo');
@@ -78,8 +79,19 @@ function getConfigClass(name) {
   return '';
 }
 
-function sanitizeWeightPart(part) {
-  return part.replace(/^[^\d]*/, '').trim();
+function parseWeightPart(part) {
+  const match = part.match(/^(\d+(?:\.\d+)?)h:\s*([0-9.]+)\s*\*\s*(.+)$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const weight = Number(match[2]);
+  const betaText = match[3].trim();
+  const betaValue = Number(betaText);
+  return {
+    hours,
+    weight: Number.isFinite(weight) ? weight : null,
+    beta: Number.isFinite(betaValue) ? betaValue : null,
+    betaText,
+  };
 }
 
 function initTooltips() {
@@ -160,28 +172,51 @@ function update(data) {
     orderNoteEl.textContent = '顺序：先 BTC 建仓，再用 ETH 反向对冲';
   }
   const rawWeightParts = (data.weight_info || '').split('|').map(part => part.trim()).filter(Boolean);
-  const weightParts = rawWeightParts.map(part => sanitizeWeightPart(part).replace(/\*/g, '\\cdot'));
-  if (weightParts.length) {
+  if (rawWeightParts.length) {
     weightInfoEl.innerHTML = '';
-    weightParts.forEach(part => {
-      const div = document.createElement('div');
-      div.className = 'chip';
-      const match = part.match(/^(\d+(\.\d+)?)h/);
-      if (match) {
-        const hours = Number(match[1]);
-        if (hours === 2.0) div.classList.add('conservative');
-        if (hours === 1.0) div.classList.add('balanced');
-        if (hours === 0.5) div.classList.add('aggressive');
-      }
-      if (window.katex) {
-        window.katex.render(part, div, { throwOnError: false });
-      } else {
-        div.textContent = part;
-      }
-      weightInfoEl.appendChild(div);
+    const parsedParts = rawWeightParts.map(parseWeightPart).filter(Boolean);
+    const totalWeight = parsedParts.reduce((sum, part) => sum + (part.weight ?? 0), 0);
+    const summary = document.createElement('div');
+    summary.className = 'weight-summary';
+    const bar = document.createElement('div');
+    bar.className = 'weight-bar-stack';
+    const metaList = document.createElement('div');
+    metaList.className = 'weight-meta-list';
+    let cumulative = 0;
+    parsedParts.forEach(part => {
+      const ratio = totalWeight > 0 ? part.weight / totalWeight : 0;
+      const percent = totalWeight > 0 ? `${Math.round(ratio * 100)}%` : '--';
+      const chip = document.createElement('div');
+      chip.className = 'weight-chip';
+      if (part.hours === 2.0) chip.classList.add('conservative');
+      if (part.hours === 1.0) chip.classList.add('balanced');
+      if (part.hours === 0.5) chip.classList.add('aggressive');
+      chip.innerHTML = `
+        <span class="weight-percent">${percent}</span>
+        <span class="weight-title">${part.hours}h</span>
+      `;
+      summary.appendChild(chip);
+      const seg = document.createElement('div');
+      seg.className = 'weight-seg';
+      if (part.hours === 2.0) seg.classList.add('conservative');
+      if (part.hours === 1.0) seg.classList.add('balanced');
+      if (part.hours === 0.5) seg.classList.add('aggressive');
+      seg.style.width = `${(ratio * 100).toFixed(2)}%`;
+      bar.appendChild(seg);
+      cumulative += ratio;
+      const meta = document.createElement('span');
+      meta.className = 'weight-meta';
+      const betaText = part.beta === null ? '\\text{--}' : fmt(part.beta, 4);
+      meta.setAttribute('data-katex', `\\beta_{${part.hours}h}=${betaText}`);
+      metaList.appendChild(meta);
     });
+    weightInfoEl.appendChild(summary);
+    weightInfoEl.appendChild(bar);
+    if (metaList.children.length) {
+      weightInfoEl.appendChild(metaList);
+    }
   } else {
-    setChips(weightInfoEl, ['waiting...']);
+    weightInfoEl.innerHTML = '<div class="weight-empty">waiting...</div>';
   }
 
   if (data.confidence !== null && data.confidence !== undefined) {
@@ -203,6 +238,11 @@ function update(data) {
     } else {
       confidenceFormulaEl.textContent = 'ρ_final = Σ(wᵢ·ρᵢ) / Σwᵢ';
     }
+  }
+  if (sigmaFinalEl) {
+    sigmaFinalEl.textContent = data.sigma_final === null || data.sigma_final === undefined
+      ? '--'
+      : fmtExp(data.sigma_final, 3);
   }
 
   if (weightModeEl) {

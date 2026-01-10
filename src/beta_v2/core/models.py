@@ -1,4 +1,5 @@
 """Core models for beta v2."""
+
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -8,6 +9,7 @@ import numpy as np
 @dataclass(frozen=True)
 class BetaMetrics:
     """Single-window beta statistics."""
+
     beta: float
     correlation: float
     alpha: float
@@ -25,6 +27,7 @@ class BetaMetrics:
 @dataclass
 class BetaHistory:
     """History of beta values for stability checks."""
+
     values: list[float] = field(default_factory=list)
     max_size: int = 10
 
@@ -49,6 +52,7 @@ class BetaHistory:
 @dataclass
 class WindowResult:
     """Per-window result with error and stability metadata."""
+
     name: str
     window_hours: float
     metrics: Optional[BetaMetrics]

@@ -1,4 +1,5 @@
 """Window-level beta calculation."""
+
 from dataclasses import dataclass
 import time
 
@@ -6,7 +7,7 @@ import numpy as np
 
 from src.beta_v1.calculator import BetaCalculator
 from src.beta_v2.config import BetaV2Config, DEFAULT_CONFIG
-from src.beta_v2.models import BetaMetrics, WindowResult
+from src.beta_v2.core.models import BetaMetrics, WindowResult
 
 
 class DataError(Exception):
@@ -16,6 +17,7 @@ class DataError(Exception):
 @dataclass
 class WindowCalculator:
     """Pure calculator for a single time window."""
+
     fetcher: BetaCalculator
     config: BetaV2Config = DEFAULT_CONFIG
 

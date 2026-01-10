@@ -1,4 +1,5 @@
 """HTTP server for beta v2 dashboard."""
+
 import json
 import sys
 import time
