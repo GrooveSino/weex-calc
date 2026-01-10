@@ -12,3 +12,8 @@ dependencies = [
     "typer>=0.21.0",
     "websockets>=15.0.1",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14.11",
+]

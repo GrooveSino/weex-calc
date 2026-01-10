@@ -7,14 +7,16 @@
 - beta_final（EMA 平滑后）与原始值
 - 可信度、权重模式与最新行情
 
+另提供精简版接口，适合大量连接和低带宽场景（仅返回核心指标）。
+
 服务端只读取数据库中的 `beta_v2` 表，不进行计算。
-`beta_v2` 表由 `beta_v2` 程序持续写入。
+`beta_v2` 表由 `scripts/v2/beta_v2.py` 持续写入。
 
 ## 服务器端部署
 
 ### 1) 准备 32 位口令
 
-推荐使用随机口令（>=32 字符），保存到仓库根目录 `keysecret`：
+推荐使用随机口令（>=32 字符），保存到仓库根目录 `keysecret`（支持多行，任一行匹配即可鉴权）：
 
 ```bash
 # 方案 A：OpenSSL
@@ -26,11 +28,11 @@ import secrets
 print(secrets.token_hex(16))
 PY
 
-# 保存到文件
+# 保存到文件（追加一行）
 python - <<'PY'
 import secrets
-with open('keysecret', 'w') as f:
-    f.write(secrets.token_hex(16))
+with open('keysecret', 'a') as f:
+    f.write(secrets.token_hex(16) + "\n")
 PY
 
 # 设置权限
@@ -43,7 +45,7 @@ chmod 600 keysecret
 
 ```bash
 python scripts/v2/beta_v2_ws_server.py \
-  --db-path data/weex_ticks.db \
+  --db-path data/weex.db \
   --secret-path keysecret \
   --host 0.0.0.0 \
   --port 9021 \
@@ -56,7 +58,20 @@ python scripts/v2/beta_v2_ws_server.py \
 - `--host` / `--port`：监听地址与端口
 - `--rate-hz`：每连接最大请求频率（默认 5Hz）
 
-注意：请先启动 `scripts/beta_v2.py` 让其持续写入 `beta_v2`，否则 WS 会返回 `no_data`。
+注意：请先启动 `scripts/v2/beta_v2.py` 让其持续写入 `beta_v2`，否则 WS 会返回 `no_data`。
+
+### 3) 启动精简版服务
+
+精简版默认监听 `0.0.0.0:9022`：
+
+```bash
+python scripts/v2/beta_v2_ws_server_minimal.py \
+  --db-path data/weex.db \
+  --secret-path keysecret \
+  --host 0.0.0.0 \
+  --port 9022 \
+  --rate-hz 5
+```
 
 ### 3) 防火墙
 
@@ -71,13 +86,29 @@ sudo ufw allow 9021/tcp
 
 ### 1) 请求格式
 
-客户端每次发送一条 JSON 消息：
+客户端每次发送一条 JSON 消息（任一行密钥命中即可）：
 
 ```json
 {"auth":"<你的32位口令>"}
 ```
 
 服务端验证通过后立即返回一次数据。若请求频率超过 5Hz，会返回 `rate_limited`。
+
+### 5) 精简版返回格式（示例）
+
+```json
+{
+  "ts": 1735900000.123,
+  "summary": {
+    "ts": 1735900000.100,
+    "ts_iso": "2026-01-08T03:10:00+08:00",
+    "beta_final": 0.52,
+    "beta_final_raw": 0.50,
+    "confidence": 0.78,
+    "sigma_final": 0.00014
+  }
+}
+```
 
 ### 2) 返回格式（示例）
 
