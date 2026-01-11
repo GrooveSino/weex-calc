@@ -2,10 +2,12 @@
 """实时抓取 weex 的 BTCUSDT 和 ETHUSDT 数据并存储到 SQLite."""
 
 import asyncio
+import importlib
 import signal
 import sqlite3
 import time
 import shutil
+import sys
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -18,7 +20,11 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from src.sources.weex import WeexSource
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+WeexSource = importlib.import_module("src.sources.weex").WeexSource
 
 
 # 设置东八区时区

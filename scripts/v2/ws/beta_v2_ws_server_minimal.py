@@ -3,9 +3,7 @@
 
 import asyncio
 from pathlib import Path
-
-from src.beta_v1.config import DEFAULT_DB_PATH
-from src.beta_v2.services.server_minimal import serve_beta_v2_minimal
+import sys
 
 import typer
 import click
@@ -16,7 +14,7 @@ app = typer.Typer(add_completion=False)
 
 def _run(
     db_path: Path = typer.Option(
-        DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite DB path"
+        Path("data/beta_v2.db"), "--db-path", "-d", help="Beta v2 SQLite DB path"
     ),
     secret_path: Path = typer.Option(
         Path("keysecret"),
@@ -29,6 +27,13 @@ def _run(
         5.0, "--rate-hz", help="Max request rate per connection"
     ),
 ) -> None:
+    root = Path(__file__).resolve()
+    while root != root.parent and not (root / "src").exists():
+        root = root.parent
+    src_root = root / "src"
+    if str(src_root) not in sys.path:
+        sys.path.insert(0, str(src_root))
+    from beta_v2.services.server_minimal import serve_beta_v2_minimal
     print(f"beta v2 ws minimal: ws://{host}:{port} (db={db_path}, rate={rate_hz}Hz)")
     asyncio.run(serve_beta_v2_minimal(db_path, secret_path, host, port, rate_hz))
 
@@ -37,7 +42,7 @@ def _run(
 def main(
     ctx: click.Context,
     db_path: Path = typer.Option(
-        DEFAULT_DB_PATH, "--db-path", "-d", help="SQLite DB path"
+        Path("data/beta_v2.db"), "--db-path", "-d", help="Beta v2 SQLite DB path"
     ),
     secret_path: Path = typer.Option(
         Path("keysecret"),

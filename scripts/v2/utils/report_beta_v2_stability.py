@@ -5,8 +5,7 @@ import argparse
 import sqlite3
 from pathlib import Path
 from typing import Iterable
-
-from src.beta_v1.config import DEFAULT_DB_PATH
+import sys
 
 
 def percentile(values: list[float], p: float) -> float:
@@ -50,9 +49,15 @@ def fetch_rows(conn: sqlite3.Connection) -> Iterable[tuple]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Beta v2 stability report")
-    parser.add_argument("--db-path", default=DEFAULT_DB_PATH)
+    parser.add_argument("--db-path", default="data/beta_v2.db")
     args = parser.parse_args()
 
+    root = Path(__file__).resolve()
+    while root != root.parent and not (root / "src").exists():
+        root = root.parent
+    src_root = root / "src"
+    if str(src_root) not in sys.path:
+        sys.path.insert(0, str(src_root))
     db_path = Path(args.db_path)
     if not db_path.exists():
         print(f"db not found: {db_path}")

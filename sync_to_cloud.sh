@@ -10,6 +10,8 @@ rsync -avz --delete \
   --filter='protect .venv/' \
   --filter='protect keysecret' \
   --filter='protect secret*/' \
-  --filter='protect data/' \
+  --filter='protect /data/' \
   --filter=':- .gitignore' \
   ./ "$REMOTE"/
+
+rsync -avz ./src/beta_v2/data/ "$REMOTE"/src/beta_v2/data/
