@@ -9,8 +9,8 @@ from pathlib import Path
 
 import websockets
 
-from src.beta_v2.services.server import load_secrets
-from src.beta_v2.data.storage import ensure_beta_v2_table, read_latest_minimal
+from .server import load_secrets
+from ..data.storage import ensure_beta_v2_table, read_latest_minimal
 
 
 def build_payload(db_path: Path) -> dict:

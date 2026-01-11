@@ -9,7 +9,7 @@ from pathlib import Path
 
 import websockets
 
-from src.beta_v2.data.storage import (
+from ..data.storage import (
     ensure_beta_v2_table,
     read_latest_summary,
     read_latest_windows,

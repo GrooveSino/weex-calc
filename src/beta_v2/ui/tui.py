@@ -9,9 +9,9 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from src.beta_v1.config import ALL_CONFIGS, TIMEZONE_CST
-from src.beta_v2.config import DEFAULT_CONFIG
-from src.beta_v2.core.models import WindowResult
+from beta_v1.config import ALL_CONFIGS, TIMEZONE_CST
+from ..config import DEFAULT_CONFIG
+from ..core.models import WindowResult
 
 console = Console()
 
@@ -20,10 +20,14 @@ def build_layout(
     results: dict[str, WindowResult],
     beta_final: float | None,
     weight_info: str,
-    db_path: Path,
+    ticks_db_path: Path,
+    beta_db_path: Path,
     web_url: str,
+    session_written: int | None = None,
+    total_rows: int | None = None,
     latest_prices: dict | None = None,
     error_message: str | None = None,
+    write_error: str | None = None,
 ) -> Layout:
     layout = Layout()
     layout.split_column(
@@ -36,8 +40,14 @@ def build_layout(
     header = Text()
     header.append("📊 Beta v2 (OLS + 分层融合)\n", style="bold cyan")
     header.append(f"时间: {now}\n", style="yellow")
-    header.append(f"DB: {db_path}\n", style="green")
+    header.append(f"Ticks DB: {ticks_db_path}\n", style="green")
+    header.append(f"Beta DB: {beta_db_path}\n", style="green")
     header.append(f"Web: {web_url}\n", style="cyan")
+    session_text = f"{session_written:,}" if session_written is not None else "--"
+    total_text = f"{total_rows:,}" if total_rows is not None else "--"
+    header.append(f"本次写入: {session_text}  总记录: {total_text}\n", style="magenta")
+    if write_error:
+        header.append(f"写入异常: {write_error}\n", style="bold red")
     if latest_prices:
         btc = latest_prices.get("btc") or {}
         eth = latest_prices.get("eth") or {}
