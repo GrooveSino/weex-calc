@@ -14,6 +14,8 @@ class BetaMetrics:
     correlation: float
     alpha: float
     residual_std: float
+    residual_mean: float
+    residual_latest: float
     data_points: int
     cov: float
     var_eth: float

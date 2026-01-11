@@ -192,7 +192,8 @@ def run_loop(
                     latest_prices,
                     raw_beta_final=beta_final,
                 )
-                ts_iso = datetime.fromtimestamp(now, tz=TIMEZONE_CST).isoformat()
+                ts_iso = datetime.fromtimestamp(
+                    now, tz=TIMEZONE_CST).isoformat()
                 records = []
                 for cfg in ALL_CONFIGS:
                     result = results.get(cfg.name)
@@ -211,6 +212,12 @@ def run_loop(
                             "correlation": metrics.correlation if metrics else None,
                             "alpha": metrics.alpha if metrics else None,
                             "residual_std": metrics.residual_std if metrics else None,
+                            "residual_mean": metrics.residual_mean
+                            if metrics
+                            else None,
+                            "residual_latest": metrics.residual_latest
+                            if metrics
+                            else None,
                             "cov": metrics.cov if metrics else None,
                             "var_eth": metrics.var_eth if metrics else None,
                             "std_btc": metrics.std_btc if metrics else None,

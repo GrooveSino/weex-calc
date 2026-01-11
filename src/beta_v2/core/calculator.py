@@ -5,9 +5,9 @@ import time
 
 import numpy as np
 
-from src.beta_v1.calculator import BetaCalculator
-from src.beta_v2.config import BetaV2Config, DEFAULT_CONFIG
-from src.beta_v2.core.models import BetaMetrics, WindowResult
+from beta_v1.calculator import BetaCalculator
+from ..config import BetaV2Config, DEFAULT_CONFIG
+from .models import BetaMetrics, WindowResult
 
 
 class DataError(Exception):
@@ -64,11 +64,15 @@ class WindowCalculator:
         alpha = float(np.mean(r_btc) - beta * np.mean(r_eth))
         residuals = r_btc - (alpha + beta * r_eth)
         eps_std = float(np.std(residuals))
+        eps_mean = float(np.mean(residuals))
+        eps_latest = float(residuals[-1]) if len(residuals) > 0 else 0.0
         return {
             "beta": beta,
             "correlation": corr,
             "alpha": alpha,
             "eps_std": eps_std,
+            "eps_mean": eps_mean,
+            "eps_latest": eps_latest,
             "cov": cov,
             "var_eth": var_eth,
             "std_btc": std_btc,
@@ -81,6 +85,8 @@ class WindowCalculator:
             correlation=stats["correlation"],
             alpha=stats["alpha"],
             residual_std=stats["eps_std"],
+            residual_mean=stats["eps_mean"],
+            residual_latest=stats["eps_latest"],
             data_points=data_points,
             cov=stats["cov"],
             var_eth=stats["var_eth"],

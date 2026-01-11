@@ -1,8 +1,8 @@
 """Stateful beta monitor."""
 
-from src.beta_v1.config import ALL_CONFIGS
-from src.beta_v2.core.calculator import WindowCalculator
-from src.beta_v2.core.models import BetaHistory, WindowResult
+from beta_v1.config import ALL_CONFIGS
+from .calculator import WindowCalculator
+from .models import BetaHistory, WindowResult
 
 
 class BetaMonitor:

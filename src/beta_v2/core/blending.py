@@ -1,8 +1,8 @@
 """Weight blending for beta v2."""
 
-from src.beta_v1.config import ALL_CONFIGS
-from src.beta_v2.config import BetaV2Config
-from src.beta_v2.core.models import WindowResult
+from beta_v1.config import ALL_CONFIGS
+from ..config import BetaV2Config
+from .models import WindowResult
 
 
 class BetaBlender:
@@ -13,6 +13,8 @@ class BetaBlender:
         self, results: dict[str, WindowResult]
     ) -> tuple[float | None, str, float | None, float | None]:
         weights = self._calculate_weights(results)
+        if self._config.weight_mode == "dynamic" and sum(weights.values()) == 0:
+            weights = self._fixed_weights()
         info = self._weight_info(results, weights)
         beta_final = self._weighted_average(results, weights, field="beta")
         final_corr = self._weighted_average(results, weights, field="correlation")
