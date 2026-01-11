@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rolling Number Demo</title>
+    <style>
+      :root {
+        --bg: #f6f1e6;
+        --panel: #fff9ef;
+        --ink: #1f1a14;
+        --muted: #6d5e52;
+        --accent: #21665b;
+        --shadow: 0 20px 45px rgba(21, 12, 6, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "IBM Plex Mono", "Iosevka", "Menlo", monospace;
+        background: radial-gradient(circle at top left, #fff8e9, var(--bg));
+        color: var(--ink);
+      }
+
+      .wrap {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border-radius: 24px;
+        padding: 28px 30px;
+        max-width: 760px;
+        width: 100%;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(78, 58, 40, 0.12);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .subtitle {
+        color: var(--muted);
+        margin-bottom: 18px;
+        font-size: 13px;
+      }
+
+      .display {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 16px 20px;
+        border-radius: 18px;
+        background: #fffdf8;
+        border: 1px solid rgba(52, 40, 26, 0.12);
+        font-size: 64px;
+        line-height: 1;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      .controls {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 10px;
+      }
+
+      input {
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid rgba(52, 40, 26, 0.2);
+        padding: 0 12px;
+        font-size: 16px;
+        font-family: inherit;
+        color: var(--ink);
+        background: #fff;
+      }
+
+      button {
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid rgba(52, 40, 26, 0.2);
+        padding: 0 16px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        background: #fff;
+        color: var(--accent);
+      }
+
+      .hint {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="panel">
+        <h1>Rolling Digits</h1>
+        <div class="subtitle">Each digit rolls to the new value in 1s.</div>
+        <div class="display" id="display"></div>
+        <div class="controls">
+          <input id="target" type="number" step="0.01" value="2.91" />
+          <button id="go">Animate</button>
+          <button id="random">Random</button>
+        </div>
+        <div class="hint">Default: 1.12 → 2.91</div>
+      </div>
+    </div>
+    <script>
+      const display = document.getElementById("display");
+      const targetInput = document.getElementById("target");
+      const goButton = document.getElementById("go");
+      const randomButton = document.getElementById("random");
+      let currentValue = 1.12;
+      let animId = null;
+
+      function renderNumber(value) {
+        display.textContent = Number(value).toFixed(2);
+      }
+
+      function animateTo(value) {
+        const start = currentValue;
+        const end = value;
+        const duration = 1000;
+        const startTime = performance.now();
+        if (animId) {
+          cancelAnimationFrame(animId);
+        }
+        const step = (now) => {
+          const t = Math.min((now - startTime) / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const nextValue = start + (end - start) * eased;
+          renderNumber(nextValue);
+          if (t < 1) {
+            animId = requestAnimationFrame(step);
+          } else {
+            currentValue = end;
+            animId = null;
+          }
+        };
+        animId = requestAnimationFrame(step);
+      }
+
+      renderNumber(currentValue);
+      setTimeout(() => animateTo(Number(targetInput.value)), 300);
+
+      goButton.addEventListener("click", () => {
+        const value = Number(targetInput.value);
+        if (!Number.isFinite(value)) return;
+        animateTo(value);
+      });
+
+      randomButton.addEventListener("click", () => {
+        const value = Number((Math.random() * 3.5).toFixed(2));
+        targetInput.value = value;
+        animateTo(value);
+      });
+    </script>
+  </body>
+</html>

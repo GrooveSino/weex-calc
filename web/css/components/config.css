@@ -1,0 +1,111 @@
+.config-row {
+  background: var(--line-bg);
+  border: 1px solid var(--cream-8);
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+}
+
+.config-row.conservative {
+  border-color: var(--chip-green);
+  background: var(--chip-green-bg);
+}
+
+.config-row.balanced {
+  border-color: var(--chip-yellow);
+  background: var(--cream-1);
+}
+
+.config-row.aggressive {
+  border-color: var(--chip-red);
+  background: var(--chip-red-bg);
+}
+
+.config-row.stable {
+  border-left: 4px solid var(--accent-2);
+  border-color: var(--cream-8);
+  background: var(--line-stable-bg);
+}
+
+.config-row.unstable {
+  border-left: 4px solid var(--alert-red);
+  border-color: var(--cream-8);
+  background: var(--line-unstable-bg);
+}
+
+.config-left {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+}
+
+.config-right {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  align-content: center;
+  justify-items: end;
+}
+
+.config-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.config-status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid var(--cream-8);
+  color: var(--muted);
+  width: fit-content;
+}
+
+.config-status.is-stable {
+  color: var(--status-ok);
+  border-color: rgba(31, 111, 74, 0.3);
+}
+
+.config-status.is-unstable {
+  color: var(--status-warn);
+  border-color: rgba(180, 83, 9, 0.35);
+}
+
+.config-status.is-waiting {
+  color: var(--muted);
+}
+
+.config-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--accent-3);
+}
+
+.config-metric .metric-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.config-metric .metric-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.config-row.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,11 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="beta_v2.css" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cinzel+Decorative:wght@700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="css/beta_v2.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tippy.js@6/dist/tippy.css" />
 </head>
+
 <body>
   <header>
     <div>
@@ -30,20 +34,65 @@
           Final Beta
           <button class="info-btn" data-tippy-content="最终 Beta：分层融合后的对冲比例。越高代表 ETH 需要更大仓位对冲 BTC。">i</button>
         </div>
-        <div class="big-number" id="betaFinal">--</div>
+        <div class="big-number" id="betaFinal">
+          <span id="betaFinalValue">--</span>
+          <span class="beta-arrow" id="betaFinalArrow">▲</span>
+        </div>
         <div class="hero-sub" id="betaFinalRaw">--</div>
-        <div class="hero-sub" id="example">--</div>
-        <div class="hero-sub" id="orderNote">--</div>
+        <div class="hedge-card">
+          <div class="hedge-row hedge-row--single">
+            <label>
+              <span class="hedge-label">
+                BTC
+                <button class="info-btn" data-tippy-content="输入 BTC 名义后按 β 自动计算 ETH 对冲名义。">i</button>
+              </span>
+              <input id="btcInput" type="number" min="0" step="100" value="10000" />
+            </label>
+            <div class="hedge-output-grid">
+              <div class="hedge-output-box hedge-output-box--span">
+                <div class="hedge-output-label">ETH</div>
+                <div class="hedge-output-value" id="ethOutput">--</div>
+              </div>
+            </div>
+            <button class="reset-btn" id="btcReset">重置</button>
+          </div>
+          <div class="hedge-row hedge-row--double">
+            <label>
+              <span class="hedge-label">
+                总量
+                <button class="info-btn" data-tippy-content="保持 BTC+ETH 总量恒定，按 β 自动拆分。">i</button>
+              </span>
+              <input id="totalInput" type="number" min="0" step="100" value="11000" />
+            </label>
+            <div class="hedge-output-grid">
+              <div class="hedge-output-box">
+                <div class="hedge-output-label">BTC</div>
+                <div class="hedge-output-value" id="btcTotalOutput">--</div>
+              </div>
+              <div class="hedge-output-box">
+                <div class="hedge-output-label">ETH</div>
+                <div class="hedge-output-value" id="ethTotalOutput">--</div>
+              </div>
+            </div>
+            <button class="reset-btn" id="totalReset">重置</button>
+          </div>
+        </div>
         <div class="confidence">
           <div class="confidence-label">
             相关性
             <button class="info-btn" data-tippy-content="相关性=ρ_final，按权重融合的相关系数，用于判断联动是否可靠。">i</button>
           </div>
-          <div class="confidence-value" id="confidence">--</div>
-          <div class="confidence-formula" id="confidenceFormula">ρ_final = Σ(wᵢ·ρᵢ) / Σwᵢ</div>
-          <div class="sigma-row">
-            <span class="sigma-label">σ_final</span>
-            <span class="sigma-value" id="sigmaFinal">--</span>
+          <div class="confidence-value" id="confidence">
+            <span class="confidence-value-main">--</span>
+            <span class="confidence-value-threshold"> / --</span>
+          </div>
+          <div class="confidence-bar">
+            <div class="confidence-track">
+              <div class="confidence-fill" id="confidenceFill"></div>
+              <div class="confidence-threshold" id="confidenceThreshold"></div>
+              <input id="confidenceThresholdInput" class="confidence-slider" type="range" min="0" max="100" step="5"
+                value="65" aria-label="相关性阈值" />
+            </div>
           </div>
         </div>
       </div>
@@ -57,7 +106,8 @@
           <div class="weight-mode">
             <div class="weight-mode-label">
               权重模式
-              <button class="info-btn" id="weightModeInfo" data-tippy-content="动态权重：按相关性(ρ)和残差σ_ε自适应分配权重；EMA用于平滑beta_final。">i</button>
+              <button class="info-btn" id="weightModeInfo"
+                data-tippy-content="动态权重：按相关性(ρ)和残差σ_ε自适应分配权重；EMA用于平滑beta_final。">i</button>
             </div>
             <div class="weight-mode-value" id="weightMode">--</div>
           </div>
@@ -80,6 +130,31 @@
       <div class="ticker-row" id="latestPrices"></div>
     </section>
 
+
+    <section class="card full">
+      <div class="block-title">
+        术语表
+        <button class="info-btn" data-tippy-content="所有符号均为 KaTeX 渲染；当前值默认展示激进窗口示例，beta_final 仍为最终值。">i</button>
+      </div>
+      <div class="glossary-wrap">
+        <table class="glossary-table" id="glossaryTable">
+          <thead>
+            <tr>
+              <th>符号</th>
+              <th>全拼</th>
+              <th>中文名</th>
+              <th>含义</th>
+              <th>使用环节</th>
+              <th>当前值</th>
+              <th>来源 / 公式</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+
     <section class="card full">
       <div class="block-title">
         OLS 关系式
@@ -91,11 +166,14 @@
     <section class="card full">
       <div class="grid-3" id="panels"></div>
     </section>
+
+
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script src="https://unpkg.com/@popperjs/core@2/dist/umd/popper.min.js"></script>
   <script src="https://unpkg.com/tippy.js@6/dist/tippy.umd.min.js"></script>
-  <script src="beta_v2.js"></script>
+  <script type="module" src="js/beta_v2.js"></script>
 </body>
+
 </html>

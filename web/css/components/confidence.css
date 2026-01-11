@@ -1,0 +1,131 @@
+.confidence {
+  margin-top: 6px;
+  background: var(--white);
+  border: 1px solid var(--cream-8);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.confidence-label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.confidence-value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--accent-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.1;
+  min-height: 34px;
+}
+
+.confidence-value-main.is-low {
+  color: var(--alert-red);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.confidence-value-main.is-ok {
+  color: var(--green-deep);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.confidence-value-threshold {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.confidence-formula {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.confidence-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.confidence-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--cream-5);
+  overflow: visible;
+}
+
+.confidence-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--gold-1);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.confidence-slider {
+  position: absolute;
+  inset: -4px 0;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  z-index: 4;
+  cursor: ew-resize;
+}
+
+.confidence-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--slider-bg);
+  border: 2px solid var(--slider-border);
+  box-shadow: 0 1px 2px var(--shadow-2);
+}
+
+.confidence-slider::-moz-range-thumb {
+  width: 14px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--slider-bg);
+  border: 2px solid var(--slider-border);
+  box-shadow: 0 1px 2px var(--shadow-2);
+}
+
+.sigma-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sigma-label {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sigma-value {
+  font-weight: 700;
+  color: var(--ink);
+}

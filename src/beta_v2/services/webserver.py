@@ -39,17 +39,31 @@ def start_web_server(
             self.end_headers()
             self.wfile.write(data)
 
+        def _send_static(self, base_dir: Path, rel_path: str) -> None:
+            safe_path = (base_dir / rel_path.lstrip("/")).resolve()
+            if base_dir.resolve() not in safe_path.parents and safe_path != base_dir.resolve():
+                self.send_error(404, "not found")
+                return
+            if safe_path.suffix == ".css":
+                content_type = "text/css; charset=utf-8"
+            elif safe_path.suffix == ".js":
+                content_type = "application/javascript; charset=utf-8"
+            else:
+                self.send_error(404, "not found")
+                return
+            self._send_file(safe_path, content_type)
+
         def do_GET(self) -> None:
             if self.path in ("/", "/index.html"):
                 self._send_file(html_path, "text/html; charset=utf-8")
                 return
-            if self.path == "/beta_v2.css":
-                css_path = html_path.with_name("beta_v2.css")
-                self._send_file(css_path, "text/css; charset=utf-8")
+            if self.path.startswith("/css/"):
+                css_dir = html_path.with_name("css")
+                self._send_static(css_dir, self.path[len("/css/"):])
                 return
-            if self.path == "/beta_v2.js":
-                js_path = html_path.with_name("beta_v2.js")
-                self._send_file(js_path, "application/javascript; charset=utf-8")
+            if self.path.startswith("/js/"):
+                js_dir = html_path.with_name("js")
+                self._send_static(js_dir, self.path[len("/js/"):])
                 return
             if self.path == "/api/state":
                 with lock:
