@@ -163,19 +163,42 @@ export function renderGlossary(data) {
     betaFinal: data?.beta_final !== null && data?.beta_final !== undefined
       ? fmt(data.beta_final)
       : '--',
+    sigmaFinal: data?.sigma_final !== null && data?.sigma_final !== undefined
+      ? fmtExp(data.sigma_final, 2)
+      : '--',
     cov: aggressive?.cov !== null && aggressive?.cov !== undefined ? fmtExp(aggressive.cov, 2) : '--',
     varEth: aggressive?.var_eth !== null && aggressive?.var_eth !== undefined ? fmtExp(aggressive.var_eth, 2) : '--',
     stdBtc: aggressive?.std_btc !== null && aggressive?.std_btc !== undefined ? fmtExp(aggressive.std_btc, 2) : '--',
     stdEth: aggressive?.std_eth !== null && aggressive?.std_eth !== undefined ? fmtExp(aggressive.std_eth, 2) : '--',
   };
+  const aggressiveNote = '（仅展示激进窗口）';
   const rows = [
+    {
+      symbol: '\\beta_{final}',
+      english: 'final beta',
+      chinese: '融合 Beta',
+      meaning: '多时间窗口 Beta 的综合结果，代表稳定与实时性的平衡。',
+      usage: '通过动态/固定权重融合，用于最终对冲比例。',
+      value: values.betaFinal,
+      source: '\\beta_{final} = \\frac{\\sum w_i\\,\\beta_i}{\\sum w_i}',
+    },
+    {
+      symbol: '\\sigma_{final}',
+      english: 'final residual std',
+      chinese: '融合残差强度',
+      meaning: '融合后的残差噪声强度，值越大代表整体噪声越高。',
+      usage: '用于判断最终 beta 的噪声水平与可信度。',
+      value: values.sigmaFinal,
+      source: '\\sigma_{final} = \\frac{\\sum w_i\\,\\sigma_{\\varepsilon,i}}{\\sum w_i}',
+    },
     {
       symbol: '\\beta',
       english: 'beta',
       chinese: '对冲系数',
       meaning: '衡量 ETH 变化 1% 时，BTC 通常变化多少，体现联动方向与幅度。',
-      usage: '作为 OLS 斜率、窗口 Beta 与最终融合 beta_final；指导对冲比例计算。',
+      usage: `作为 OLS 斜率、窗口 Beta 与最终融合 beta_final；指导对冲比例计算。${aggressiveNote}`,
       value: values.beta,
+      scope: 'aggressive',
       source: '\\beta = \\frac{\\operatorname{Cov}(r_{btc}, r_{eth})}{\\operatorname{Var}(r_{eth})}',
     },
     {
@@ -183,8 +206,9 @@ export function renderGlossary(data) {
       english: 'correlation',
       chinese: '相关性',
       meaning: '衡量两资产收益率线性联动程度，越接近 1 同向越稳定，越接近 -1 反向越稳定。',
-      usage: '作为可信度与动态权重的重要输入；低相关会削弱该窗口权重。',
+      usage: `作为可信度与动态权重的重要输入；低相关会削弱该窗口权重。${aggressiveNote}`,
       value: values.rho,
+      scope: 'aggressive',
       source: '\\rho = \\frac{\\operatorname{Cov}(r_{btc}, r_{eth})}{\\sigma_{btc}\\,\\sigma_{eth}}',
     },
     {
@@ -192,8 +216,9 @@ export function renderGlossary(data) {
       english: 'alpha',
       chinese: '截距',
       meaning: '回归线的基准偏移，表示在零收益率时的偏差水平。',
-      usage: '用于 OLS 拟合展示与残差计算；不参与下单与权重决策。',
+      usage: `用于 OLS 拟合展示与残差计算；不参与下单与权重决策。${aggressiveNote}`,
       value: values.alpha,
+      scope: 'aggressive',
       source: '\\alpha = \\bar{r}_{btc} - \\beta\\,\\bar{r}_{eth}',
     },
     {
@@ -201,8 +226,9 @@ export function renderGlossary(data) {
       english: 'epsilon',
       chinese: '残差',
       meaning: '模型未解释的偏差，代表噪声或短期异常波动。',
-      usage: '展示当前残差水平（优先最新值，其次均值）；残差标准差用于噪声评估。',
+      usage: `展示当前残差水平（优先最新值，其次均值）；残差标准差用于噪声评估。${aggressiveNote}`,
       value: values.eps,
+      scope: 'aggressive',
       source: 'r_{btc} = \\alpha + \\beta r_{eth} + \\varepsilon',
     },
     {
@@ -210,8 +236,9 @@ export function renderGlossary(data) {
       english: 'residual std',
       chinese: '残差标准差',
       meaning: '残差的波动尺度，值越大表示噪声越大、模型解释力越弱。',
-      usage: '用于稳定性与动态权重惩罚，抑制高噪声窗口的影响。',
+      usage: `用于稳定性与动态权重惩罚，抑制高噪声窗口的影响。${aggressiveNote}`,
       value: values.eps,
+      scope: 'aggressive',
       source: '\\sigma_{\\varepsilon} = \\sqrt{\\frac{1}{n}\\sum (\\varepsilon_i - \\bar{\\varepsilon})^2}',
     },
     {
@@ -219,8 +246,9 @@ export function renderGlossary(data) {
       english: 'beta volatility',
       chinese: '相对波动率',
       meaning: 'Beta 的相对波动程度，值越大说明 beta 越不稳定。',
-      usage: '用于稳定性判断与权重惩罚（不稳定会被削权）。',
+      usage: `用于稳定性判断与权重惩罚（不稳定会被削权）。${aggressiveNote}`,
       value: values.v,
+      scope: 'aggressive',
       source: 'v = \\frac{\\sigma_{\\beta}}{|\\beta|}',
     },
     {
@@ -228,8 +256,9 @@ export function renderGlossary(data) {
       english: 'stability threshold',
       chinese: '稳定性阈值',
       meaning: '判定 beta 是否稳定的阈值界限。',
-      usage: '当 v 超过 \\tau 时，认为该窗口不稳定并削弱权重。',
+      usage: `当 v 超过 \\tau 时，认为该窗口不稳定并削弱权重。${aggressiveNote}`,
       value: values.tau,
+      scope: 'aggressive',
       valueClass: 'glossary-const',
       source: 'v \\le \\tau \\Rightarrow \\text{stable}',
     },
@@ -238,8 +267,9 @@ export function renderGlossary(data) {
       english: 'beta std',
       chinese: 'beta 标准差',
       meaning: 'Beta 在历史窗口中的波动尺度。',
-      usage: '用于计算 v（相对波动率）。',
+      usage: `用于计算 v（相对波动率）。${aggressiveNote}`,
       value: values.sigmaBeta,
+      scope: 'aggressive',
       source: '\\sigma_{\\beta} = \\sqrt{\\frac{1}{n}\\sum (\\beta_i - \\bar{\\beta})^2}',
     },
     {
@@ -247,8 +277,9 @@ export function renderGlossary(data) {
       english: 'weight',
       chinese: '权重',
       meaning: '每个时间窗口对最终 beta 的贡献比例。',
-      usage: '动态/固定权重融合，决定 beta_final 的构成。',
+      usage: `动态/固定权重融合，决定 beta_final 的构成。${aggressiveNote}`,
       value: values.weight,
+      scope: 'aggressive',
       source: '\\beta_{final} = \\frac{\\sum w_i\\,\\beta_i}{\\sum w_i}',
     },
     {
@@ -265,8 +296,9 @@ export function renderGlossary(data) {
       english: 'covariance',
       chinese: '协方差',
       meaning: '衡量两个序列是否同向/反向波动，以及这种联动的强弱。',
-      usage: '决定联动方向与强弱；是 OLS 斜率与相关性的核心分子。',
+      usage: `决定联动方向与强弱；是 OLS 斜率与相关性的核心分子。${aggressiveNote}`,
       value: values.cov,
+      scope: 'aggressive',
       source: '\\operatorname{Cov}(x,y) = \\frac{1}{n}\\sum (x_i-\\bar{x})(y_i-\\bar{y})',
     },
     {
@@ -274,8 +306,9 @@ export function renderGlossary(data) {
       english: 'variance',
       chinese: '方差',
       meaning: '单序列波动强度，值越大表示波动越剧烈。',
-      usage: '作为 OLS 斜率分母，决定 beta 的缩放。',
+      usage: `作为 OLS 斜率分母，决定 beta 的缩放。${aggressiveNote}`,
       value: values.varEth,
+      scope: 'aggressive',
       source: '\\operatorname{Var}(x) = \\frac{1}{n}\\sum (x_i-\\bar{x})^2',
     },
     {
@@ -283,18 +316,10 @@ export function renderGlossary(data) {
       english: 'std dev',
       chinese: '标准差',
       meaning: '方差的平方根，直观表示波动幅度。',
-      usage: '作为相关性分母，并用于展示 BTC/ETH 波动。',
+      usage: `作为相关性分母，并用于展示 BTC/ETH 波动。${aggressiveNote}`,
       valueHtml: `<div class="glossary-lines"><span>BTC</span><span>${values.stdBtc}</span><span>ETH</span><span>${values.stdEth}</span></div>`,
+      scope: 'aggressive',
       source: '\\sigma = \\sqrt{\\operatorname{Var}}',
-    },
-    {
-      symbol: '\\beta_{final}',
-      english: 'final beta',
-      chinese: '融合 Beta',
-      meaning: '多时间窗口 Beta 的综合结果，代表稳定与实时性的平衡。',
-      usage: '通过动态/固定权重融合，用于最终对冲比例。',
-      value: values.betaFinal,
-      source: '\\beta_{final} = \\frac{\\sum w_i\\,\\beta_i}{\\sum w_i}',
     },
   ];
   const tbody = glossaryTableEl.querySelector('tbody');
@@ -303,7 +328,16 @@ export function renderGlossary(data) {
     const tr = document.createElement('tr');
     const symbolCell = document.createElement('td');
     symbolCell.className = 'glossary-math';
-    if (window.katex) {
+    if (row.scope) {
+      const symbolWrap = document.createElement('span');
+      symbolWrap.className = 'glossary-scope';
+      if (window.katex) {
+        window.katex.render(row.symbol, symbolWrap, { throwOnError: false });
+      } else {
+        symbolWrap.textContent = row.symbol;
+      }
+      symbolCell.appendChild(symbolWrap);
+    } else if (window.katex) {
       window.katex.render(row.symbol, symbolCell, { throwOnError: false });
     } else {
       symbolCell.textContent = row.symbol;

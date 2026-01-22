@@ -167,6 +167,14 @@
   color: var(--ink);
 }
 
+.glossary-scope {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--cream-8);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
 .glossary-value {
   font-weight: 700;
   color: var(--ink);
