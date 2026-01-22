@@ -5,9 +5,15 @@ REMOTE="weex-cloudserver:~/work/weex-calc"
 
 rsync -avz --delete \
   --exclude ".git" \
+  --exclude "/docs/" \
+  --exclude "/doc/" \
+  --exclude "/src/beta_v2/data/" \
+  --filter='protect **/node_modules/' \
   --filter='protect __pycache__/' \
   --filter='protect **/__pycache__/' \
   --filter='protect .venv/' \
+  --filter='protect /docs/' \
+  --filter='protect /doc/' \
   --filter='protect keysecret' \
   --filter='protect secret*/' \
   --filter='protect /data/' \
