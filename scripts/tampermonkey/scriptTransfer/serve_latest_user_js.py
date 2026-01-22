@@ -25,9 +25,11 @@ def build_pre_html(title: str, content: str) -> bytes:
     return (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
         f"<title>{escape(title)}</title>"
-        "<style>body{font-family:monospace;white-space:pre-wrap;"
-        "line-height:1.5;padding:16px;}</style></head>"
-        f"<body>{safe}</body></html>"
+        "<style>"
+        "body{font-family:monospace;line-height:1.5;padding:24px;}"
+        ".wrap{max-width:960px;margin:0 auto;white-space:pre-wrap;}"
+        "</style></head>"
+        f"<body><div class=\"wrap\">{safe}</div></body></html>"
     ).encode("utf-8")
 
 
