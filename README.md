@@ -41,8 +41,19 @@ Beta v2 稳定性统计报告（用于阈值评估）。
 
 ## 文档
 
-- `doc/beta_v1.md`：Beta v1 算法说明
-- `doc/beta_v2.md`：Beta v2 算法说明
-- `doc/beta_v2_full.md`：Beta v2 全流程说明（目标→机制→方案）
-- `doc/beta_v2_ws_server.md`：Beta v2 WS 服务使用说明
-- `doc/epsilon_note.md`：残差 ε 的作用与边界说明
+- `docs/beta_v1.md`：Beta v1 算法说明
+- `docs/beta_v2.md`：Beta v2 算法说明
+- `docs/beta_v2_full.md`：Beta v2 全流程说明（目标→机制→方案）
+- `docs/beta_v2_ws_server.md`：Beta v2 WS 服务使用说明
+- `docs/epsilon_note.md`：残差 ε 的作用与边界说明
+
+## 端口一览
+
+| 服务 | 默认端口 | 协议 | 说明 |
+| --- | --- | --- | --- |
+| `scripts/v2/beta_v2.py` | 5888 | HTTP | Beta v2 Web 仪表盘与 `/api/state` |
+| `scripts/v2/ws/beta_v2_ws_server.py` | 9021 | WS | Beta v2 全量 WS |
+| `scripts/v2/ws/beta_v2_ws_server_minimal.py` | 9022 | WS | Beta v2 Minimal WS |
+| `scripts/v2/https/beta_v2_https_server_minimal.py` | 9030 | HTTP | Beta v2 Minimal HTTP（可由 Nginx 反代成 HTTPS） |
+| `scripts/v1/beta_v1_ws_server.py` | 9011 | WS | Beta v1 WS |
+| `scripts/tampermonkey/dom_collector/server.js` | 9876 | HTTP | DOM 行情写库服务 |
