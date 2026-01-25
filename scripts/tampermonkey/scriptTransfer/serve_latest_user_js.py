@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlparse
 
-RATE_LIMIT_SECONDS = 10
+RATE_LIMIT_SECONDS = 0.2
 PRUNE_AFTER_SECONDS = 60
 
 
