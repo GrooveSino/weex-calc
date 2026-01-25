@@ -7,11 +7,13 @@ rsync -avz --delete \
   --exclude ".git" \
   --exclude "/docs/" \
   --exclude "/doc/" \
+  --exclude "/scripts/tampermonkey/scriptTransfer/latest/" \
   --exclude "/src/beta_v2/data/" \
   --filter='protect **/node_modules/' \
   --filter='protect __pycache__/' \
   --filter='protect **/__pycache__/' \
   --filter='protect .venv/' \
+  --filter='protect /scripts/tampermonkey/scriptTransfer/latest/' \
   --filter='protect /docs/' \
   --filter='protect /doc/' \
   --filter='protect keysecret' \
