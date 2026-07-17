@@ -1,0 +1,22 @@
+[Unit]
+Description=WEEX public market SQLite collector
+After=network-online.target
+Wants=network-online.target
+Before=weex-beta-v2.service
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove/apps/weex-calc
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/groove/apps/weex-calc/.venv-market/bin/weex --env-file /dev/null market collect --db-path /home/groove/apps/weex-calc/data/weex.db --symbols BTC,ETH --poll-interval-seconds 1 --retention-hours 12 --cleanup-interval-seconds 300 --log-interval-seconds 60
+Restart=always
+RestartSec=5
+MemoryMax=256M
+TimeoutStopSec=15
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -5,6 +5,7 @@
 ## 环境准备
 
 ```bash
+git submodule update --init --recursive
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -12,8 +13,12 @@ pip install -r requirements.txt
 
 ## 脚本说明（scripts/）
 
+### `vendor/weex-autotrade`
+WEEX API 客户端子模块。生产环境使用它的 `weex market collect` 命令订阅 BTC/ETH
+公共 WebSocket 行情，每秒写入 `data/weex.db`，默认只保留最近 12 小时；不再依赖浏览器或 Tampermonkey。
+
 ### `scripts/append_db.py`
-持续写入行情数据到 SQLite（用于 beta 计算的数据源）。
+旧的行情入库脚本，仅保留用于历史兼容，不是当前生产数据源。
 
 ### `scripts/v1/beta_v1.py`
 多窗口 TUI 监控（保守/平衡/激进）实时显示 beta 与相关性。
@@ -56,4 +61,4 @@ Beta v2 稳定性统计报告（用于阈值评估）。
 | `scripts/v2/ws/beta_v2_ws_server_minimal.py` | 9022 | WS | Beta v2 Minimal WS |
 | `scripts/v2/https/beta_v2_https_server_minimal.py` | 9030 | HTTP | Beta v2 Minimal HTTP（可由 Nginx 反代成 HTTPS） |
 | `scripts/v1/beta_v1_ws_server.py` | 9011 | WS | Beta v1 WS |
-| `scripts/tampermonkey/dom_collector/server.js` | 9876 | HTTP | DOM 行情写库服务 |
+| `scripts/tampermonkey/dom_collector/server.js` | 9876 | HTTP | 旧 DOM 行情写库服务（云服务器已停用） |

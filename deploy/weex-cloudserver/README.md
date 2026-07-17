@@ -1,23 +1,22 @@
-# WEEX Cloudserver Chromium
+# WEEX Cloudserver Deployment
 
-This deployment runs `lscr.io/linuxserver/chromium:latest`, which includes the
-LinuxServer Selkies remote desktop stack. Caddy exposes the container's HTTPS
-viewer through a scoped, HttpOnly session cookie from a one-time URL token.
+Production market data now comes directly from the public WEEX WebSocket through
+the `vendor/weex-autotrade` submodule. It no longer depends on Chromium,
+Tampermonkey, the DOM collector, or an account API key.
 
 Runtime paths on the server:
 
-- Container profile: `runtime/chromium` beside `docker-compose.yml`
-- Container HTTPS viewer: `127.0.0.1:3001`
-- Docker host gateway: `172.17.0.1` (`host.docker.internal` inside Chromium)
-- Bridge proxy service: `weex-docker-collector-proxy.service`
+- Project: `/home/groove/apps/weex-calc`
+- Tick database: `/home/groove/apps/weex-calc/data/weex.db`
+- Collector venv: `/home/groove/apps/weex-calc/.venv-market`
+- Collector service: `weex-market-collector.service`
+- Beta service: `weex-beta-v2.service`
 
-The DOM collector remains on `127.0.0.1:9876`. The bridge proxy exposes it only
-on Docker's private gateway address, so the Tampermonkey script uses
-`http://host.docker.internal:9876` without exposing the collector on the public
-network. The Caddy reverse proxy must retain the `SUBFOLDER` path and proxy to
-`https://127.0.0.1:3001` with upstream TLS verification disabled because the
-container uses a self-signed certificate.
+The collector writes `BTCUSDT` and `ETHUSDT` in one SQLite transaction with a
+shared capture timestamp every second. It cleans rows older than 12 hours every
+five minutes. The command only uses public market endpoints, so `/dev/null` is
+passed as its explicit env file to prevent accidental credential loading.
 
-After signing into WEEX in the new Chromium profile, install the collector
-script from `https://weex.grve.me/weex-market-float.user.js`, then enable
-storage separately in the BTCUSDT and ETHUSDT tabs.
+The old `weex-dom-collector.service`, `weex-docker-collector-proxy.service`, and
+`weex-chromium` container are disabled/stopped after migration. Their files are
+retained only as a rollback path.

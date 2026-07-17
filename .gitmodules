@@ -1,0 +1,3 @@
+[submodule "vendor/weex-autotrade"]
+	path = vendor/weex-autotrade
+	url = https://github.com/GrooveSino/weex-autotrade.git
