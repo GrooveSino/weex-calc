@@ -11,6 +11,7 @@ Runtime paths on the server:
 - Collector venv: `/home/groove/apps/weex-calc/.venv-market`
 - Collector service: `weex-market-collector.service`
 - Beta service: `weex-beta-v2.service`
+- Beta dashboard: `https://weex.grve.me/beta/`
 
 The collector writes `BTCUSDT` and `ETHUSDT` in one SQLite transaction with a
 shared capture timestamp every second. It cleans rows older than 12 hours every
@@ -20,3 +21,7 @@ passed as its explicit env file to prevent accidental credential loading.
 The old `weex-dom-collector.service`, `weex-docker-collector-proxy.service`, and
 `weex-chromium` container are disabled/stopped after migration. Their files are
 retained only as a rollback path.
+
+The Caddy directives in `caddy-beta-route.caddy` must appear before the account
+manager SPA fallback. The exact `/beta` path redirects to `/beta/`, while every
+request below `/beta/*` is handled exclusively by Beta v2 on port 5888.
