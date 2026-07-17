@@ -20,7 +20,7 @@ function normalizePrice(value) {
 }
 
 function normalizeTimestamp(payload) {
-  const tsMs = payload.ts_ms || payload.ts || Date.now();
+  const tsMs = payload.ts_ms ?? payload.ts ?? Date.now();
   const num = Number(tsMs);
   if (!Number.isFinite(num)) return Date.now();
   if (num < 1e12) {
@@ -60,6 +60,23 @@ const dbPath = config.dbPath || 'data/weex.db';
 const allowedSymbols = new Set((config.allowedSymbols || []).map((s) => String(s).toUpperCase()));
 const logRequests = Boolean(config.logRequests);
 const logEvery = Number.isFinite(config.logEvery) ? Number(config.logEvery) : 50;
+const logMemory = Boolean(config.logMemory);
+const accessToken = String(config.accessToken || '').trim();
+const maxTickAgeHours = Number.isFinite(config.maxTickAgeHours) && config.maxTickAgeHours > 0
+  ? Number(config.maxTickAgeHours)
+  : 12;
+const maxTickAgeMs = maxTickAgeHours * 60 * 60 * 1000;
+const maxFutureSkewMs = Number.isFinite(config.maxFutureSkewSeconds) && config.maxFutureSkewSeconds >= 0
+  ? Number(config.maxFutureSkewSeconds) * 1000
+  : 5 * 60 * 1000;
+const retentionDays = Number(config.retentionDays);
+const retentionHours = Number.isFinite(config.retentionHours) && config.retentionHours > 0
+  ? Number(config.retentionHours)
+  : (Number.isFinite(retentionDays) && retentionDays > 0 ? retentionDays * 24 : maxTickAgeHours);
+const retentionSeconds = retentionHours * 60 * 60;
+const cleanupIntervalMs = Number.isFinite(config.cleanupIntervalMs) && config.cleanupIntervalMs > 0
+  ? Number(config.cleanupIntervalMs)
+  : 5 * 60 * 1000;
 
 const db = new sqlite3.Database(dbPath);
 ensureSchema(db);
@@ -70,6 +87,12 @@ const stats = {
   lastTick: null,
   lastError: null,
   totalRows: null,
+  inFlightWrites: 0,
+  droppedTooOld: 0,
+  droppedFuture: 0,
+  rejectedUnauthorized: 0,
+  cleanupDeleted: 0,
+  lastCleanupAt: null,
 };
 
 function logInfo(message) {
@@ -85,7 +108,12 @@ setInterval(() => {
     ? `${stats.lastTick.symbol}@${stats.lastTick.price}`
     : 'none';
   const total = stats.totalRows === null || stats.totalRows === undefined ? 'none' : stats.totalRows;
-  logInfo(`received=${stats.received} written=${stats.written} total=${total} last=${last} error=${stats.lastError ?? 'none'}`);
+  let memoryInfo = '';
+  if (logMemory) {
+    const usage = process.memoryUsage();
+    memoryInfo = ` rss_mb=${(usage.rss / 1024 / 1024).toFixed(1)} heap_mb=${(usage.heapUsed / 1024 / 1024).toFixed(1)}`;
+  }
+  logInfo(`received=${stats.received} written=${stats.written} inflight=${stats.inFlightWrites} total=${total} last=${last} error=${stats.lastError ?? 'none'}${memoryInfo}`);
 }, 5000);
 
 function getTotalRows(callback) {
@@ -98,6 +126,23 @@ function getTotalRows(callback) {
     const total = row ? Number(row.count) : 0;
     stats.totalRows = total;
     callback(null, total);
+  });
+}
+
+function cleanupExpiredTicks() {
+  if (retentionSeconds === null) return;
+  const cutoff = Date.now() / 1000 - retentionSeconds;
+  db.run('DELETE FROM ticks WHERE timestamp < ?', [cutoff], function (err) {
+    stats.lastCleanupAt = Date.now();
+    if (err) {
+      stats.lastError = err.message;
+      logError(`cleanup_failed: ${err.message}`);
+      return;
+    }
+    if (this.changes > 0) {
+      stats.cleanupDeleted += this.changes;
+      logInfo(`cleanup_deleted=${this.changes} retention_hours=${retentionHours}`);
+    }
   });
 }
 
@@ -115,14 +160,27 @@ function writeTick(payload, callback) {
     return;
   }
   const tsMs = normalizeTimestamp(payload);
+  const nowMs = Date.now();
+  if (tsMs < nowMs - maxTickAgeMs) {
+    stats.droppedTooOld += 1;
+    callback(new Error('tick_too_old'));
+    return;
+  }
+  if (tsMs > nowMs + maxFutureSkewMs) {
+    stats.droppedFuture += 1;
+    callback(new Error('tick_from_future'));
+    return;
+  }
   const tsSec = tsMs / 1000;
   const createdAt = formatCSTIso(tsMs);
+  stats.inFlightWrites += 1;
   db.run(
     `INSERT OR IGNORE INTO ticks (symbol, price, timestamp, created_at)
      VALUES (?, ?, ?, ?)`
     ,
     [symbol, price, tsSec, createdAt],
     function (err) {
+      stats.inFlightWrites = Math.max(0, stats.inFlightWrites - 1);
       if (err) {
         callback(err);
         return;
@@ -137,6 +195,10 @@ function writeTick(payload, callback) {
       callback(null);
     }
   );
+}
+
+function isAuthorized(req) {
+  return !accessToken || req.headers['x-collector-token'] === accessToken;
 }
 
 function sendJson(res, status, payload) {
@@ -154,13 +216,18 @@ const server = http.createServer((req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Collector-Token',
     });
     res.end();
     return;
   }
 
   if (req.method === 'GET' && req.url === '/status') {
+    if (!isAuthorized(req)) {
+      stats.rejectedUnauthorized += 1;
+      sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      return;
+    }
     getTotalRows((err, totalRows) => {
       if (err) {
         logError(`count_failed: ${err.message}`);
@@ -178,6 +245,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && req.url === '/tick') {
+    if (!isAuthorized(req)) {
+      stats.rejectedUnauthorized += 1;
+      sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      return;
+    }
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
@@ -214,4 +286,9 @@ const server = http.createServer((req, res) => {
 server.listen(port, host, () => {
   console.log(`[dom-collector] listening on http://${host}:${port}`);
   console.log(`[dom-collector] db: ${dbPath}`);
+  console.log(`[dom-collector] max_tick_age: ${maxTickAgeHours} hours`);
+  console.log(`[dom-collector] retention: ${retentionHours} hours`);
+  console.log(`[dom-collector] auth: ${accessToken ? 'enabled' : 'disabled'}`);
+  cleanupExpiredTicks();
+  setInterval(cleanupExpiredTicks, cleanupIntervalMs);
 });

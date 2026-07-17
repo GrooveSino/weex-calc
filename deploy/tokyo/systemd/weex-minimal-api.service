@@ -1,0 +1,16 @@
+[Unit]
+Description=WEEX Beta v2 minimal API
+After=network-online.target weex-beta-v2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove/weex-calc
+ExecStart=/home/groove/weex-calc/.venv/bin/python scripts/v2/https/beta_v2_https_server_minimal.py --db-path /home/groove/weex-calc/deploy/tokyo/runtime/data/beta_v2.db --secret-path /home/groove/weex-calc/deploy/tokyo/config/keysecret --host 127.0.0.1 --port 9030
+Restart=always
+RestartSec=5
+MemoryMax=192M
+
+[Install]
+WantedBy=multi-user.target

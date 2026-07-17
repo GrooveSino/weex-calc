@@ -1,0 +1,18 @@
+[Unit]
+Description=WEEX DOM tick collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove/weex-calc/scripts/tampermonkey/dom_collector
+Environment=CONFIG_PATH=/home/groove/weex-calc/deploy/tokyo/config/dom-collector.host.json
+Environment=NODE_OPTIONS=--max-old-space-size=192
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

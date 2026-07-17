@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import sqlite3
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +13,9 @@ from pathlib import Path
 DEFAULT_DB_PATH = "data/beta_v2.db"
 DEFAULT_SECRET_PATH = "keysecret"
 RATE_LIMIT_PER_SEC = 30
+RATE_STATE_TTL_SEC = 300
+RATE_STATE_PRUNE_INTERVAL_SEC = 60
+MAX_RATE_STATE = 4096
 
 
 def fetch_latest_summary(conn: sqlite3.Connection) -> dict | None:
@@ -120,6 +124,30 @@ def main() -> None:
     secret_path = Path(args.secret_path)
     secrets = load_secrets(secret_path)
     rate_state: dict[str, dict[str, float | int]] = {}
+    rate_state_lock = threading.Lock()
+    rate_state_last_prune = {"ts": 0.0}
+
+    def prune_rate_state(now: float) -> None:
+        should_prune = (now - rate_state_last_prune["ts"]) >= RATE_STATE_PRUNE_INTERVAL_SEC
+        over_limit = len(rate_state) > MAX_RATE_STATE
+        if not should_prune and not over_limit:
+            return
+        rate_state_last_prune["ts"] = now
+        stale_ips = [
+            ip
+            for ip, state in rate_state.items()
+            if (now - float(state.get("window_start", now))) >= RATE_STATE_TTL_SEC
+        ]
+        for ip in stale_ips:
+            rate_state.pop(ip, None)
+        if len(rate_state) <= MAX_RATE_STATE:
+            return
+        excess = len(rate_state) - MAX_RATE_STATE
+        oldest = sorted(
+            rate_state.items(), key=lambda item: float(item[1].get("window_start", now))
+        )[:excess]
+        for ip, _ in oldest:
+            rate_state.pop(ip, None)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
@@ -143,20 +171,22 @@ def main() -> None:
         def _is_rate_limited(self) -> bool:
             now = time.time()
             ip = self.client_address[0]
-            state = rate_state.get(ip)
-            if not state:
-                rate_state[ip] = {"window_start": now, "count": 1}
+            with rate_state_lock:
+                prune_rate_state(now)
+                state = rate_state.get(ip)
+                if not state:
+                    rate_state[ip] = {"window_start": now, "count": 1}
+                    return False
+                window_start = float(state["window_start"])
+                count = int(state["count"])
+                if now - window_start >= 1.0:
+                    state["window_start"] = now
+                    state["count"] = 1
+                    return False
+                if count >= RATE_LIMIT_PER_SEC:
+                    return True
+                state["count"] = count + 1
                 return False
-            window_start = float(state["window_start"])
-            count = int(state["count"])
-            if now - window_start >= 1.0:
-                state["window_start"] = now
-                state["count"] = 1
-                return False
-            if count >= RATE_LIMIT_PER_SEC:
-                return True
-            state["count"] = count + 1
-            return False
 
         def do_OPTIONS(self) -> None:
             if self._is_rate_limited():

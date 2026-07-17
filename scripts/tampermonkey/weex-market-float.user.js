@@ -7,27 +7,26 @@
 // @match        https://www.weex.com/futures/*
 // @match        https://www.weex.com/transac/*
 // @grant        GM_xmlhttpRequest
-// @connect      *
+// @connect      host.docker.internal
 // @run-at       document-idle
 // ==/UserScript==
 
 (() => {
 	const CONFIG = {
-		// endpoint: "http://127.0.0.1:9876/tick",
-		// statusEndpoint: "http://127.0.0.1:9876/status",
-		endpoint: "http://172.18.0.1:9876/tick",
-		statusEndpoint: "http://172.18.0.1:9876/status",
+		// Docker resolves this name to the host bridge gateway (172.17.0.1).
+		endpoint: "http://host.docker.internal:9876/tick",
+		statusEndpoint: "http://host.docker.internal:9876/status",
 		sendIntervalMs: 250,
 		statusIntervalMs: 3000,
 		refreshIfNoChangeMs: 60 * 1000,
 		refreshAfterUptimeMs: 12 * 60 * 60 * 1000,
 		refreshCooldownMs: 5 * 60 * 1000,
 	};
-	const SYMBOL_SELECTOR = "span[class='font-bold']";
+	const SYMBOL_SELECTOR = "span[class='font-bold text-[18px]']";
 	const PRICE_SELECTOR = "div[class*='text-[18px]'][class*='tabular-nums']";
 	const PANEL_ID = "weex-market-float";
 	const STORAGE_KEY = "weex-market-float-enabled";
-	const TAB_ID_KEY = "weex-market-float-tab-id";
+	const TAB_ID_KEY_PREFIX = "weex-market-float-tab-id";
 
 	let enabled = localStorage.getItem(STORAGE_KEY) === "1";
 	let lastPrice = null;
@@ -60,10 +59,15 @@
 	}
 
 	function ensureTabId() {
-		let tabId = localStorage.getItem(TAB_ID_KEY);
+		// localStorage is shared by all WEEX tabs. Scope the sender identity by
+		// symbol so BTC and ETH remain distinguishable in collector diagnostics.
+		const symbol = readSymbol();
+		const scope = symbol && symbol !== "--" ? symbol : "unknown";
+		const tabIdKey = `${TAB_ID_KEY_PREFIX}-${scope}`;
+		let tabId = localStorage.getItem(tabIdKey);
 		if (tabId) return tabId;
 		tabId = `tab-${Math.random().toString(16).slice(2)}-${Date.now()}`;
-		localStorage.setItem(TAB_ID_KEY, tabId);
+		localStorage.setItem(tabIdKey, tabId);
 		return tabId;
 	}
 

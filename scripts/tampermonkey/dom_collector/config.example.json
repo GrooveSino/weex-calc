@@ -1,6 +1,11 @@
 {
-  "host": "0.0.0.0",
+  "host": "127.0.0.1",
   "port": 9876,
   "dbPath": "data/weex.db",
-  "allowedSymbols": ["BTCUSDT", "ETHUSDT"]
+  "allowedSymbols": ["BTCUSDT", "ETHUSDT"],
+  "accessToken": "replace-with-a-random-token",
+  "maxTickAgeHours": 12,
+  "retentionHours": 12,
+  "cleanupIntervalMs": 300000,
+  "logMemory": true
 }

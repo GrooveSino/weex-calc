@@ -1,6 +1,9 @@
 import { DOM } from './dom.js';
 import { fmt, fmtExp, normalizeName, parseNumber } from './formatters.js';
 
+const HEDGE_COPY_DEFAULT_TEXT = '点击复制';
+const HEDGE_COPY_TARGETS = [DOM.ethOutput, DOM.btcTotalOutput, DOM.ethTotalOutput];
+
 export function initTooltips() {
   if (!window.tippy) return;
   document.querySelectorAll('[data-tippy-content]').forEach(el => {
@@ -58,6 +61,98 @@ export function updateHedgeOutputs(betaFinal) {
     btcTotalOutputEl.textContent = btcPart.toFixed(2);
     ethTotalOutputEl.textContent = ethPart.toFixed(2);
   }
+}
+
+function getCopyableOutputValue(el) {
+  if (!el) return null;
+  const raw = (el.textContent || '').trim();
+  if (!raw || raw === '--') return null;
+  const numeric = Number(raw.replace(/,/g, ''));
+  return Number.isFinite(numeric) ? raw : null;
+}
+
+async function writeToClipboard(text) {
+  if (!text) return false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {}
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+function showCopyStatus(el, text) {
+  if (!el || !window.tippy || !el._copyTippy) return;
+  el._copyTippy.setContent(text);
+  el._copyTippy.show();
+  if (el._copyTipTimer) clearTimeout(el._copyTipTimer);
+  el._copyTipTimer = setTimeout(() => {
+    if (!el._copyTippy) return;
+    el._copyTippy.hide();
+    el._copyTippy.setContent(HEDGE_COPY_DEFAULT_TEXT);
+  }, 1200);
+}
+
+export function initHedgeCopyHandlers() {
+  HEDGE_COPY_TARGETS.map(getter => getter()).forEach(el => {
+    if (!el) return;
+    if (el.dataset.copyInit === '1') return;
+    el.dataset.copyInit = '1';
+    el.classList.add('is-copyable');
+
+    if (window.tippy) {
+      window.tippy(el, {
+        theme: 'beta',
+        placement: 'top',
+        trigger: 'manual',
+        content: HEDGE_COPY_DEFAULT_TEXT,
+        maxWidth: 180,
+        appendTo: document.body,
+        boundary: document.body,
+        popperOptions: {
+          modifiers: [{ name: 'preventOverflow', options: { padding: 8 } }],
+        },
+      });
+      if (el._tippy) {
+        el._copyTippy = el._tippy;
+      }
+    }
+
+    el.addEventListener('click', async () => {
+      const value = getCopyableOutputValue(el);
+      if (!value) {
+        showCopyStatus(el, '暂无可复制数据');
+        return;
+      }
+      const copied = await writeToClipboard(value);
+      showCopyStatus(el, copied ? '已复制' : '复制失败');
+    });
+    el.addEventListener('keydown', async event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      const value = getCopyableOutputValue(el);
+      if (!value) {
+        showCopyStatus(el, '暂无可复制数据');
+        return;
+      }
+      const copied = await writeToClipboard(value);
+      showCopyStatus(el, copied ? '已复制' : '复制失败');
+    });
+  });
 }
 
 export function initHedgeHandlers(getBeta) {

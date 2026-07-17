@@ -1,0 +1,10 @@
+{
+  "host": "127.0.0.1",
+  "port": 9876,
+  "dbPath": "/home/groove/weex-calc/deploy/tokyo/runtime/data/weex.db",
+  "allowedSymbols": ["BTCUSDT", "ETHUSDT"],
+  "logEvery": 100,
+  "logMemory": true,
+  "retentionDays": 3,
+  "cleanupIntervalMs": 3600000
+}

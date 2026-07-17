@@ -23,7 +23,8 @@ npm install
 CONFIG_PATH=./config.json node server.js
 ```
 
-服务默认监听 `http://host:port`，写入 `config.json` 里的 `dbPath`。
+服务默认监听 `http://host:port`，写入 `config.json` 里的 `dbPath`。生产部署应只
+监听 `127.0.0.1`，经 HTTPS 反向代理访问。
 
 如果你使用 pnpm，会遇到 sqlite3 的构建脚本被阻止，请先执行：
 
@@ -35,7 +36,7 @@ pnpm rebuild sqlite3
 ## Tampermonkey 脚本安装与配置
 
 1) Tampermonkey 新建脚本，内容为 `weex-market-float.user.js`。
-2) 修改脚本顶部 `CONFIG.endpoint` 与 `CONFIG.statusEndpoint` 指向你的服务地址。
+2) 修改脚本顶部 `CONFIG.endpoint`、`CONFIG.statusEndpoint` 和 `CONFIG.accessToken`。
 
 如果 Chromium 在 Docker 内，浏览器里的 `localhost` 不是宿主机：
 
@@ -51,6 +52,11 @@ pnpm rebuild sqlite3
 ```
 
 状态接口 `GET /status` 可查看写入计数。
+
+## 生产保留策略
+
+- `maxTickAgeHours` 默认 12：超过该时间的上报直接拒绝。
+- `retentionHours` 默认 12：清理任务会删除数据库中超过该时间的 tick。
 
 ## UI 提示
 

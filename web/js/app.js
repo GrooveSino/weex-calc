@@ -10,6 +10,7 @@ import { renderPanels } from './renderers/panels.js';
 import {
   initTooltips,
   initHedgeHandlers,
+  initHedgeCopyHandlers,
   initConfidenceSlider,
   renderGlossary,
   renderKatexLabels,
@@ -56,6 +57,7 @@ export function start() {
   initTooltips();
   renderKatexLabels();
   initHedgeHandlers(() => currentBetaFinal);
+  initHedgeCopyHandlers();
   initConfidenceSlider(() => {
     if (lastPayload) {
       renderConfidence(lastPayload);

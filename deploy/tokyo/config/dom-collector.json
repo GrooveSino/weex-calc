@@ -1,0 +1,10 @@
+{
+  "host": "0.0.0.0",
+  "port": 9876,
+  "dbPath": "/data/weex.db",
+  "allowedSymbols": ["BTCUSDT", "ETHUSDT"],
+  "logEvery": 100,
+  "logMemory": true,
+  "retentionDays": 3,
+  "cleanupIntervalMs": 3600000
+}

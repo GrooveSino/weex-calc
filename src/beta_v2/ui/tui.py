@@ -28,6 +28,7 @@ def build_layout(
     latest_prices: dict | None = None,
     error_message: str | None = None,
     write_error: str | None = None,
+    memory_info: dict | None = None,
 ) -> Layout:
     layout = Layout()
     layout.split_column(
@@ -46,6 +47,21 @@ def build_layout(
     session_text = f"{session_written:,}" if session_written is not None else "--"
     total_text = f"{total_rows:,}" if total_rows is not None else "--"
     header.append(f"本次写入: {session_text}  总记录: {total_text}\n", style="magenta")
+    if memory_info:
+        rss_mb = memory_info.get("rss_mb")
+        vms_mb = memory_info.get("vms_mb")
+        rss_peak_mb = memory_info.get("rss_peak_mb")
+        rss_text = f"{rss_mb:.2f} MB" if isinstance(rss_mb, (int, float)) else "--"
+        vms_text = f"{vms_mb:.2f} MB" if isinstance(vms_mb, (int, float)) else "--"
+        peak_text = (
+            f"{rss_peak_mb:.2f} MB"
+            if isinstance(rss_peak_mb, (int, float))
+            else "--"
+        )
+        header.append(
+            f"内存: RSS {rss_text} | VMS {vms_text} | RSS峰值 {peak_text}\n",
+            style="bright_blue",
+        )
     if write_error:
         header.append(f"写入异常: {write_error}\n", style="bold red")
     if latest_prices:

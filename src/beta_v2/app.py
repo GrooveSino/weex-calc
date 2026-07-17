@@ -2,6 +2,7 @@
 """Beta v2 monitor (OLS + frequency blending)."""
 
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 import threading
@@ -18,9 +19,14 @@ from .core.models import WindowResult
 from .core.monitor import BetaMonitor
 from .core.smoothing import ExponentialMA
 from .data.payload import build_payload
-from .data.prices import fetch_latest_prices
+from .data.prices import (
+    CAPTURE_WINDOW_HOURS,
+    fetch_capture_stats_by_window,
+    fetch_latest_prices,
+)
 from .data.storage import (
     write_beta_v2,
+    cleanup_beta_v2,
     read_latest_summary,
     read_latest_windows,
     read_total_rows,
@@ -30,8 +36,11 @@ from .ui.tui import build_layout, console
 from beta_v1.calculator import BetaCalculator
 from beta_v1.config import ALL_CONFIGS, DEFAULT_DB_PATH, TIMEZONE_CST
 
+DEFAULT_MEM_LOG_PATH = Path("scripts/v2/beta_v2_mem.log")
+DEFAULT_MEM_LOG_INTERVAL_SEC = 60.0
 
-def build_cached_payload(beta_db_path: Path) -> dict | None:
+
+def build_cached_payload(beta_db_path: Path, ticks_db_path: Path) -> dict | None:
     try:
         conn = sqlite3.connect(beta_db_path)
     except sqlite3.Error:
@@ -56,9 +65,14 @@ def build_cached_payload(beta_db_path: Path) -> dict | None:
     sigma_final = summary.get("sigma_final") if summary else None
 
     window_map = {item["name"]: item for item in windows}
+    capture_windows = [CAPTURE_WINDOW_HOURS, *(cfg.window_hours for cfg in ALL_CONFIGS)]
+    capture_stats_by_window = fetch_capture_stats_by_window(
+        ticks_db_path, capture_windows
+    )
     configs = []
     for cfg in ALL_CONFIGS:
         record = window_map.get(cfg.name, {})
+        window_capture = capture_stats_by_window.get(float(cfg.window_hours), {})
         beta_val = record.get("beta")
         beta_std = record.get("beta_std")
         beta_volatility = (
@@ -85,6 +99,9 @@ def build_cached_payload(beta_db_path: Path) -> dict | None:
                 "beta_volatility": beta_volatility,
                 "beta_stable": record.get("beta_stable"),
                 "updated_at": record.get("updated_at"),
+                "capture_points": window_capture.get("total_points", 0),
+                "btc_capture_points": window_capture.get("btc_points", 0),
+                "eth_capture_points": window_capture.get("eth_points", 0),
                 "data_points": record.get("data_points") or 0,
                 "error": record.get("error"),
             }
@@ -105,6 +122,7 @@ def build_cached_payload(beta_db_path: Path) -> dict | None:
         "configs": configs,
         "example": None,
         "latest_prices": latest_prices,
+        "capture_stats": capture_stats_by_window[CAPTURE_WINDOW_HOURS],
     }
     if beta_final is not None:
         example_long = DEFAULT_CONFIG.example_notional
@@ -115,6 +133,70 @@ def build_cached_payload(beta_db_path: Path) -> dict | None:
     return payload
 
 
+def read_proc_memory_mb() -> tuple[float | None, float | None]:
+    """Read process memory from /proc/self/status (Linux only)."""
+    status_file = Path("/proc/self/status")
+    if not status_file.exists():
+        return None, None
+    try:
+        text = status_file.read_text(encoding="utf-8")
+    except OSError:
+        return None, None
+
+    rss_kb = None
+    vms_kb = None
+    for line in text.splitlines():
+        if line.startswith("VmRSS:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                try:
+                    rss_kb = float(parts[1])
+                except ValueError:
+                    rss_kb = None
+        elif line.startswith("VmSize:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                try:
+                    vms_kb = float(parts[1])
+                except ValueError:
+                    vms_kb = None
+    rss_mb = round(rss_kb / 1024.0, 2) if rss_kb is not None else None
+    vms_mb = round(vms_kb / 1024.0, 2) if vms_kb is not None else None
+    return rss_mb, vms_mb
+
+
+def write_mem_log(
+    log_path: Path,
+    now: float,
+    rss_mb: float | None,
+    vms_mb: float | None,
+    loop_ms: float,
+    results: dict[str, WindowResult],
+    write_status: str,
+    write_error: str | None,
+) -> None:
+    points = {}
+    for cfg in ALL_CONFIGS:
+        result = results.get(cfg.name)
+        points[cfg.name] = result.metrics.data_points if result and result.metrics else 0
+
+    record = {
+        "ts": now,
+        "ts_iso": datetime.fromtimestamp(now, tz=TIMEZONE_CST).isoformat(),
+        "rss_mb": rss_mb,
+        "vms_mb": vms_mb,
+        "loop_ms": round(loop_ms, 2),
+        "points": points,
+        "write_status": write_status,
+        "write_error": write_error,
+    }
+    try:
+        with log_path.open("a", encoding="utf-8") as fp:
+            fp.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        return
+
+
 def run_loop(
     ticks_db_path: Path,
     beta_db_path: Path,
@@ -122,6 +204,10 @@ def run_loop(
     port: int,
     html_path: Path,
     debug: bool,
+    mem_log_path: Path,
+    mem_log_interval_sec: float,
+    beta_retention_days: float,
+    beta_cleanup_interval_sec: float,
 ) -> None:
     fetcher = BetaCalculator(ticks_db_path)
     calculator = WindowCalculator(fetcher)
@@ -132,6 +218,18 @@ def run_loop(
     )
     blender = BetaBlender(DEFAULT_CONFIG)
     ema = ExponentialMA(DEFAULT_CONFIG.ema_alpha)
+    mem_log_interval_sec = max(1.0, float(mem_log_interval_sec))
+    beta_retention_seconds = (
+        float(beta_retention_days) * 24 * 60 * 60
+        if beta_retention_days > 0
+        else None
+    )
+    beta_cleanup_interval_sec = max(60.0, float(beta_cleanup_interval_sec))
+    mem_log_path = mem_log_path.expanduser()
+    try:
+        mem_log_path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 
     state = {"payload": None, "last_api_log": 0.0}
     lock = threading.Lock()
@@ -155,7 +253,18 @@ def run_loop(
         last_write_error = None
         last_total_rows = read_total_rows(beta_db_path)
         last_total_refresh = 0.0
-        cached_payload = build_cached_payload(beta_db_path)
+        last_beta_cleanup = 0.0
+        last_mem_log = 0.0
+        rss_peak_mb = 0.0
+        rss_mb, vms_mb = read_proc_memory_mb()
+        memory_info = {
+            "rss_mb": rss_mb,
+            "vms_mb": vms_mb,
+            "rss_peak_mb": rss_mb,
+        }
+        if rss_mb is not None:
+            rss_peak_mb = max(rss_peak_mb, rss_mb)
+        cached_payload = build_cached_payload(beta_db_path, ticks_db_path)
         if cached_payload:
             with lock:
                 state["payload"] = cached_payload
@@ -171,11 +280,15 @@ def run_loop(
             latest_prices=cached_payload.get("latest_prices") if cached_payload else None,
             error_message="等待数据",
             write_error=last_write_error,
+            memory_info=memory_info,
         )
         live.update(initial_layout)
         while True:
+            loop_start = time.time()
             try:
                 now = time.time()
+                write_status = "ok"
+                write_error_text = None
                 results = monitor.update(now)
                 beta_final, weight_info, final_corr, sigma_final = blender.blend(
                     results
@@ -183,6 +296,14 @@ def run_loop(
                 smooth_beta = ema.update(
                     beta_final) if beta_final is not None else None
                 latest_prices = fetch_latest_prices(ticks_db_path)
+                capture_windows = [
+                    CAPTURE_WINDOW_HOURS,
+                    *(cfg.window_hours for cfg in ALL_CONFIGS),
+                ]
+                capture_stats_by_window = fetch_capture_stats_by_window(
+                    ticks_db_path, capture_windows, now=now
+                )
+                capture_stats = capture_stats_by_window[CAPTURE_WINDOW_HOURS]
                 payload = build_payload(
                     results,
                     smooth_beta,
@@ -190,6 +311,8 @@ def run_loop(
                     final_corr,
                     sigma_final,
                     latest_prices,
+                    capture_stats,
+                    capture_stats_by_window,
                     raw_beta_final=beta_final,
                 )
                 ts_iso = datetime.fromtimestamp(
@@ -248,9 +371,67 @@ def run_loop(
                             if latest_prices.get("eth")
                             else None,
                         }
-                    )
+                )
                 with lock:
                     state["payload"] = payload
+                last_results = results
+                last_weight_info = weight_info
+                last_beta_final = smooth_beta
+                try:
+                    write_beta_v2(beta_db_path, records)
+                    session_written += len(records)
+                    last_write_error = None
+                except Exception as exc:
+                    write_status = "error"
+                    write_error_text = str(exc)
+                    last_write_error = str(exc)
+                    if debug:
+                        print(
+                            f"[beta-v2] write_beta_v2 error: {exc}", file=sys.stderr)
+                if (
+                    beta_retention_seconds is not None
+                    and (now - last_beta_cleanup) >= beta_cleanup_interval_sec
+                ):
+                    try:
+                        deleted = cleanup_beta_v2(
+                            beta_db_path, now - beta_retention_seconds
+                        )
+                        last_beta_cleanup = now
+                        if debug and deleted > 0:
+                            print(
+                                f"[beta-v2] cleanup deleted={deleted} "
+                                f"retention_days={beta_retention_days}",
+                                file=sys.stderr,
+                            )
+                    except Exception as exc:
+                        if debug:
+                            print(
+                                f"[beta-v2] cleanup error: {exc}", file=sys.stderr
+                            )
+                if (now - last_total_refresh) >= 5.0:
+                    last_total_refresh = now
+                    last_total_rows = read_total_rows(beta_db_path)
+                rss_mb, vms_mb = read_proc_memory_mb()
+                if rss_mb is not None:
+                    rss_peak_mb = max(rss_peak_mb, rss_mb)
+                memory_info = {
+                    "rss_mb": rss_mb,
+                    "vms_mb": vms_mb,
+                    "rss_peak_mb": round(rss_peak_mb, 2) if rss_peak_mb > 0 else None,
+                }
+                loop_ms = (time.time() - loop_start) * 1000.0
+                if (now - last_mem_log) >= mem_log_interval_sec:
+                    last_mem_log = now
+                    write_mem_log(
+                        mem_log_path,
+                        now,
+                        rss_mb,
+                        vms_mb,
+                        loop_ms,
+                        results,
+                        write_status=write_status,
+                        write_error=write_error_text,
+                    )
                 layout = build_layout(
                     results,
                     smooth_beta,
@@ -262,23 +443,9 @@ def run_loop(
                     total_rows=last_total_rows,
                     latest_prices=latest_prices,
                     write_error=last_write_error,
+                    memory_info=memory_info,
                 )
                 live.update(layout)
-                last_results = results
-                last_weight_info = weight_info
-                last_beta_final = smooth_beta
-                try:
-                    write_beta_v2(beta_db_path, records)
-                    session_written += len(records)
-                    last_write_error = None
-                except Exception as exc:
-                    last_write_error = str(exc)
-                    if debug:
-                        print(
-                            f"[beta-v2] write_beta_v2 error: {exc}", file=sys.stderr)
-                if (now - last_total_refresh) >= 5.0:
-                    last_total_refresh = now
-                    last_total_rows = read_total_rows(beta_db_path)
                 if debug and (now - last_debug) >= 5.0:
                     last_debug = now
                     errors = {
@@ -291,8 +458,30 @@ def run_loop(
                         file=sys.stderr,
                     )
             except Exception as exc:
+                now = time.time()
                 with lock:
                     state["payload"] = {"error": f"loop_error: {exc}"}
+                rss_mb, vms_mb = read_proc_memory_mb()
+                if rss_mb is not None:
+                    rss_peak_mb = max(rss_peak_mb, rss_mb)
+                memory_info = {
+                    "rss_mb": rss_mb,
+                    "vms_mb": vms_mb,
+                    "rss_peak_mb": round(rss_peak_mb, 2) if rss_peak_mb > 0 else None,
+                }
+                loop_ms = (time.time() - loop_start) * 1000.0
+                if (now - last_mem_log) >= mem_log_interval_sec:
+                    last_mem_log = now
+                    write_mem_log(
+                        mem_log_path,
+                        now,
+                        rss_mb,
+                        vms_mb,
+                        loop_ms,
+                        last_results,
+                        write_status="loop_error",
+                        write_error=str(exc),
+                    )
                 layout = build_layout(
                     last_results,
                     last_beta_final,
@@ -305,6 +494,7 @@ def run_loop(
                     latest_prices=fetch_latest_prices(ticks_db_path),
                     error_message=str(exc),
                     write_error=last_write_error,
+                    memory_info=memory_info,
                 )
                 live.update(layout)
                 if debug:
@@ -329,6 +519,29 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=5888)
     parser.add_argument("--html", default="web/beta_v2.html")
+    parser.add_argument(
+        "--mem-log-path",
+        default=str(DEFAULT_MEM_LOG_PATH),
+        help="Memory log output path (JSONL)",
+    )
+    parser.add_argument(
+        "--mem-log-interval-sec",
+        type=float,
+        default=DEFAULT_MEM_LOG_INTERVAL_SEC,
+        help="Memory log interval seconds",
+    )
+    parser.add_argument(
+        "--beta-retention-days",
+        type=float,
+        default=3.0,
+        help="Persist beta_v2 rows for this many days; set 0 to disable cleanup",
+    )
+    parser.add_argument(
+        "--beta-cleanup-interval-sec",
+        type=float,
+        default=3600.0,
+        help="Interval for beta_v2 retention cleanup",
+    )
     parser.add_argument("--debug", action="store_true",
                         help="Print debug logs")
     args = parser.parse_args()
@@ -339,6 +552,10 @@ def main() -> None:
         args.port,
         Path(args.html),
         args.debug,
+        Path(args.mem_log_path),
+        args.mem_log_interval_sec,
+        args.beta_retention_days,
+        args.beta_cleanup_interval_sec,
     )
 
 

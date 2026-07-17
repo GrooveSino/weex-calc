@@ -1,0 +1,30 @@
+#!/usr/bin/with-contenv bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+if ! command -v tint2 >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y --no-install-recommends tint2
+fi
+
+install -d -o abc -g abc /config/.config/openbox /config/.config/tint2
+if [ ! -f /config/.config/tint2/tint2rc ]; then
+  cp /etc/xdg/tint2/tint2rc /config/.config/tint2/tint2rc
+  chown abc:abc /config/.config/tint2/tint2rc
+fi
+
+sed -i \
+  -e 's/^panel_size = .*/panel_size = 100% 44/' \
+  -e 's/^task_maximum_size = .*/task_maximum_size = 180 44/' \
+  -e 's/^systray_icon_size = .*/systray_icon_size = 32/' \
+  -e 's/^launcher_icon_size = .*/launcher_icon_size = 32/' \
+  /config/.config/tint2/tint2rc
+
+cat > /config/.config/openbox/autostart <<'EOF'
+#!/bin/bash
+tint2 -c /config/.config/tint2/tint2rc &
+wrapped-chromium ${CHROME_CLI}
+EOF
+chown abc:abc /config/.config/openbox/autostart
+chmod 755 /config/.config/openbox/autostart

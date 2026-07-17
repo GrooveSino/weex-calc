@@ -1,0 +1,34 @@
+name: weex-remote-chromium
+
+services:
+  chromium:
+    image: lscr.io/linuxserver/chromium:latest
+    container_name: weex-chromium
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Asia/Shanghai
+      # Must match the protected Caddy viewer path, including both slashes.
+      SUBFOLDER: /remote-a928328f6b744af943e0ecf056c8cfe3/
+      TITLE: WEEX Remote Chromium
+      SELKIES_DESKTOP: "true"
+      SELKIES_MANUAL_WIDTH: "2560"
+      SELKIES_MANUAL_HEIGHT: "1440"
+      MAX_RES: 2560x1440
+      CHROME_CLI: --start-maximized --window-position=0,0 --window-size=2560,1440
+      # The software-only Wayland backend remains fixed at 1280x720 on this host.
+      # X11 honors the explicit virtual display size below.
+      PIXELFLUX_WAYLAND: "false"
+      DISABLE_IPV6: "true"
+    extra_hosts:
+      # Docker resolves this to the host bridge gateway, currently 172.17.0.1.
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./runtime/chromium:/config
+      - ./custom-cont-init.d:/custom-cont-init.d:ro
+    ports:
+      # Caddy is the sole public entry point; the container's HTTPS service is loopback-only.
+      - 127.0.0.1:3001:3001
+    shm_size: 1gb
+    mem_limit: 3g

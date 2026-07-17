@@ -1,0 +1,105 @@
+name: weex-calc
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  chromium:
+    # `latest` migrated to Selkies in July 2026. Keep the KasmVNC branch pinned.
+    image: lscr.io/linuxserver/chromium:kasm
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./runtime/chromium:/config
+    ports:
+      - "127.0.0.1:3000:3000"
+    shm_size: 512mb
+    mem_limit: 1500m
+    logging: *default-logging
+
+  dom-collector:
+    build:
+      context: ../..
+      dockerfile: deploy/tokyo/Dockerfile.dom-collector
+    image: weex-calc-dom-collector:local
+    restart: unless-stopped
+    environment:
+      CONFIG_PATH: /app/config.json
+      NODE_OPTIONS: --max-old-space-size=192
+    volumes:
+      - ./config/dom-collector.json:/app/config.json:ro
+      - ./runtime/data:/data
+    ports:
+      - "127.0.0.1:9876:9876"
+    mem_limit: 256m
+    logging: *default-logging
+
+  beta-v2:
+    build:
+      context: ../..
+      dockerfile: deploy/tokyo/Dockerfile.python
+    image: weex-calc-python:local
+    restart: unless-stopped
+    command:
+      - python
+      - scripts/v2/beta_v2.py
+      - --ticks-db
+      - /data/weex.db
+      - --beta-db
+      - /data/beta_v2.db
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5888"
+      - --html
+      - web/beta_v2.html
+      - --mem-log-path
+      - /data/beta_v2_mem.log
+      - --mem-log-interval-sec
+      - "60"
+      - --beta-retention-days
+      - "3"
+      - --beta-cleanup-interval-sec
+      - "3600"
+    volumes:
+      - ./runtime/data:/data
+    ports:
+      - "127.0.0.1:5888:5888"
+    mem_limit: 768m
+    tty: true
+    depends_on:
+      - dom-collector
+    logging: *default-logging
+
+  minimal-api:
+    build:
+      context: ../..
+      dockerfile: deploy/tokyo/Dockerfile.python
+    image: weex-calc-python:local
+    restart: unless-stopped
+    command:
+      - python
+      - scripts/v2/https/beta_v2_https_server_minimal.py
+      - --db-path
+      - /data/beta_v2.db
+      - --secret-path
+      - /run/secrets/keysecret
+      - --host
+      - 0.0.0.0
+      - --port
+      - "9030"
+    volumes:
+      - ./runtime/data:/data
+      - ./config/keysecret:/run/secrets/keysecret:ro
+    ports:
+      - "127.0.0.1:9030:9030"
+    mem_limit: 192m
+    depends_on:
+      - beta-v2
+    logging: *default-logging

@@ -1,0 +1,17 @@
+[Unit]
+Description=WEEX Chromium over Selkies WebRTC
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove
+ExecStart=/home/groove/bin/start-selkies-chromium.sh
+Restart=always
+RestartSec=5
+MemoryMax=3G
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

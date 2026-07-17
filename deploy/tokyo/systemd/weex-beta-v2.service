@@ -1,0 +1,18 @@
+[Unit]
+Description=WEEX Beta v2 calculator and dashboard
+After=network-online.target weex-dom-collector.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove/apps/weex-calc
+ExecStart=/home/groove/apps/weex-calc/.venv/bin/python scripts/v2/beta_v2.py --ticks-db /home/groove/apps/weex-calc/data/weex.db --beta-db /home/groove/apps/weex-calc/data/beta_v2.db --host 127.0.0.1 --port 5888 --html web/beta_v2.html --mem-log-path /home/groove/apps/weex-calc/data/beta_v2_mem.log --mem-log-interval-sec 60 --beta-retention-days 3 --beta-cleanup-interval-sec 3600
+Restart=always
+RestartSec=5
+MemoryMax=768M
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

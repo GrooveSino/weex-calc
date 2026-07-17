@@ -1,0 +1,13 @@
+[Unit]
+Description=Expose the loopback WEEX collector to Docker bridge containers
+After=docker.service weex-dom-collector.service
+Requires=docker.service weex-dom-collector.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:9876,bind=172.17.0.1,reuseaddr,fork TCP:127.0.0.1:9876
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

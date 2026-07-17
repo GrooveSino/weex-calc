@@ -55,6 +55,7 @@ outputs/
 
 # Data
 data/
+deploy/tokyo/runtime/
 
 # OS
 Thumbs.db

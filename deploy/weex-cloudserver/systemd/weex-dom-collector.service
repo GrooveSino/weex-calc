@@ -1,0 +1,18 @@
+[Unit]
+Description=WEEX DOM market tick collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groove
+WorkingDirectory=/home/groove/apps/weex-calc/scripts/tampermonkey/dom_collector
+Environment=CONFIG_PATH=/etc/weex-dom-collector/config.json
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+MemoryMax=512M
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

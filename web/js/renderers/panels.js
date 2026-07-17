@@ -38,7 +38,8 @@ export function renderPanels(data) {
         <div>Var_eth<br><strong>${fmtExp(cfg.var_eth)}</strong></div>
         <div>Std_btc<br><strong>${fmtExp(cfg.std_btc)}</strong></div>
         <div>Std_eth<br><strong>${fmtExp(cfg.std_eth)}</strong></div>
-        <div>点数<br><strong>${cfg.data_points ?? '--'}</strong></div>
+        <div>采集点 (${cfg.window_hours}h)<br><strong>${cfg.capture_points ?? '--'}</strong></div>
+        <div>对齐点<br><strong>${cfg.data_points ?? '--'}</strong></div>
         <div>状态<br><strong>${cfg.error ? cfg.error : 'ok'}</strong></div>
       </div>
     `;
