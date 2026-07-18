@@ -56,9 +56,20 @@ Beta v2 稳定性统计报告（用于阈值评估）。
 
 | 服务 | 默认端口 | 协议 | 说明 |
 | --- | --- | --- | --- |
-| `scripts/v2/beta_v2.py` | 5888 | HTTP | Beta v2 Web 仪表盘与 `/api/state` |
+| `scripts/v2/beta_v2.py` | 5888 | HTTP | Beta v2 Web 仪表盘、`/api/state` 与 `/api/v1/hedge-ratio` |
 | `scripts/v2/ws/beta_v2_ws_server.py` | 9021 | WS | Beta v2 全量 WS |
 | `scripts/v2/ws/beta_v2_ws_server_minimal.py` | 9022 | WS | Beta v2 Minimal WS |
 | `scripts/v2/https/beta_v2_https_server_minimal.py` | 9030 | HTTP | Beta v2 Minimal HTTP（可由 Nginx 反代成 HTTPS） |
 | `scripts/v1/beta_v1_ws_server.py` | 9011 | WS | Beta v1 WS |
 | `scripts/tampermonkey/dom_collector/server.js` | 9876 | HTTP | 旧 DOM 行情写库服务（云服务器已停用） |
+
+### Beta 对冲比例 API
+
+`GET /api/v1/hedge-ratio` 是供自动化服务使用的稳定、只读接口。线上地址为
+`https://weex.grve.me/beta/api/v1/hedge-ratio`，不缓存响应。
+
+- `ratio.btc_long = 1.0`，`ratio.eth_short = ratio.beta`。
+- `allocation` 是上述比例归一化后的资金权重，可直接用于固定总名义金额的拆分。
+- 消费方仅可在 HTTP 200 且 `usable=true` 时使用该比例。
+- 数据超过 10 秒或置信度低于阈值时仍返回 HTTP 200，但 `usable=false`。
+- Beta、时间戳或置信度不可用时返回 HTTP 503；不得静默回退到 `1:1`。
