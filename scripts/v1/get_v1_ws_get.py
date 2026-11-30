@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import time
 import websockets
 
@@ -78,6 +79,9 @@ def build_layout(header: Text, body) -> Table:
 
 
 async def poll_forever():
+    token = os.environ.get("BETA_WS_AUTH_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("Set BETA_WS_AUTH_TOKEN before running this client.")
     uri = "ws://103.231.13.190:9011"
     request_no = 0
     last_ts = None
@@ -90,7 +94,7 @@ async def poll_forever():
                 now = time.time()
                 delta = None if last_ts is None else now - last_ts
                 last_ts = now
-                await ws.send(json.dumps({"auth": "REDACTED_CREDENTIAL"}))
+                await ws.send(json.dumps({"auth": token}))
                 resp = await ws.recv()
                 try:
                     payload = json.loads(resp)

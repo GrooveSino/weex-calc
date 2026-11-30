@@ -11,6 +11,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## 本地凭据
+
+- 用 `cp .env.example .env` 创建本地配置，只在需要调用私有接口时填写新签发的 WEEX 凭据。
+- 运行 Beta WebSocket 示例客户端前，在当前 shell 中设置 `BETA_WS_AUTH_TOKEN`。客户端从进程环境读取该值。
+- Beta 服务端从 `--secret-path` 指定的本地 `keysecret` 文件读取认证值。每行一个，至少 32 个字符。客户端和服务端使用同一个新认证值。
+- 用户脚本分发器从 `scripts/tampermonkey/scriptTransfer/latest/weex.user.js` 读取本地构建产物。部署时提供不含凭据的构建产物。
+
 ## 脚本说明（scripts/）
 
 ### `vendor/weex-autotrade`
