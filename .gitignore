@@ -24,11 +24,16 @@ out/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 .venv/
 .python-version
 keysecret
+*.key
+*.pem
+*.p12
+*.pfx
+/scripts/tampermonkey/scriptTransfer/latest/
 
 # Testing
 coverage/
