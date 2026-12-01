@@ -58,8 +58,8 @@ htmlcov/
 # Outputs
 outputs/
 
-# Data
-data/
+# Runtime data (root-level SQLite databases and exports)
+/data/
 deploy/tokyo/runtime/
 
 # OS

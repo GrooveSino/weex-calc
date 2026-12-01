@@ -9,7 +9,25 @@ git submodule update --init --recursive
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e .
 ```
+
+## 启动 Beta v2
+
+Beta v2 使用 `data/weex.db` 中的 BTC/ETH 行情数据。先启动公开行情采集器，再启动计算和网页界面；不需要提供 WEEX API Key，也不会发起交易。
+
+```bash
+# 终端一：在项目根目录启动行情采集（需先初始化 vendor 子模块）
+git submodule update --init --recursive
+cd vendor/weex-autotrade
+uv sync
+uv run ./weex market collect --db-path ../../data/weex.db
+
+# 终端二：回到项目根目录，启动 Beta v2
+python scripts/v2/beta_v2.py --host 127.0.0.1 --port 5888
+```
+
+浏览器打开 `http://127.0.0.1:5888`。首次启动时需要等待行情积累；数据不足时界面不会显示可用的 Beta。只运行界面也可以，但没有行情数据库时不会产生有效计算结果。
 
 ## 本地凭据
 
